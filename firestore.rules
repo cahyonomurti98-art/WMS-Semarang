@@ -1,0 +1,427 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Validation Primitives ---
+    // Direct workspace access scoped to 'gudang_utama' with strict schema,
+    // floor-location topology (A-H, KR, PB), palletType, timestamp, and immutability checks.
+    function isWorkspaceId(id) {
+      return id is string && id == 'gudang_utama';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidWarehouse(w) {
+      return w is string
+        && w.size() >= 1
+        && w.size() <= 2
+        && w in ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'KR', 'PB'];
+    }
+
+    function isValidRackCode(r) {
+      return r is string
+        && r.size() >= 2
+        && r.size() <= 4
+        && r.matches('^(A([1-9]|1[0-6])|B([1-9]|1[0-9]|20)|C([1-9]|1[0-9])|D([1-9]|1[0-6])|E([1-9]|1[0-6])|F([1-9]|1[0-1])|G[1-5]|H([1-9]|1[0-2])|KR[1-8]|PB[1-8])$');
+    }
+
+    function isValidOptionalRackCode(r) {
+      return r is string
+        && r.size() <= 4
+        && r.matches('^(|A([1-9]|1[0-6])|B([1-9]|1[0-9]|20)|C([1-9]|1[0-9])|D([1-9]|1[0-6])|E([1-9]|1[0-6])|F([1-9]|1[0-1])|G[1-5]|H([1-9]|1[0-2])|KR[1-8]|PB[1-8])$');
+    }
+
+    function rackMatchesWarehouse(w, r) {
+      return isValidWarehouse(w) && isValidRackCode(r) && r.matches('^' + w + '[0-9]+$');
+    }
+
+    function isValidOptionalPalletType(data) {
+      return !('palletType' in data)
+        || (data.palletType is string && data.palletType in ['curah', 'palletan']);
+    }
+
+    function isValidOptionalSupplier(data) {
+      return !('supplier' in data)
+        || (data.supplier is string && data.supplier.size() <= 100);
+    }
+
+    function isValidOptionalGrade(data) {
+      return !('grade' in data)
+        || (data.grade is string && data.grade.size() <= 50);
+    }
+
+    function isValidOptionalSageTransactionNo(data) {
+      return !('sageTransactionNo' in data)
+        || (data.sageTransactionNo is string && data.sageTransactionNo.size() <= 60);
+    }
+
+    function isValidOptionalDoNumber(data) {
+      return !('doNumber' in data)
+        || (data.doNumber is string && data.doNumber.size() <= 60);
+    }
+
+    function isValidOptionalGoodsOwner(data) {
+      return !('goodsOwner' in data)
+        || (data.goodsOwner is string && data.goodsOwner in ['Bukit', 'Alokasi', 'Tokoplas']);
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sku', 'name', 'category', 'unit',
+          'minStock', 'shelfLifeDays', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sku', 'name', 'category', 'unit', 'palletType', 'supplier', 'grade',
+          'minStock', 'shelfLifeDays', 'createdAt', 'updatedAt'
+        ])
+        && isWorkspaceId(data.ownerId)
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9\\-_]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && isValidOptionalPalletType(data)
+        && isValidOptionalSupplier(data)
+        && isValidOptionalGrade(data)
+        && data.minStock is number && data.minStock >= 0 && data.minStock <= 100000000
+        && data.shelfLifeDays is number && data.shelfLifeDays >= 0 && data.shelfLifeDays <= 36500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockBatch(data) {
+      return data.keys().hasAll([
+          'ownerId', 'batchCode', 'productId', 'sku', 'productName', 'unit',
+          'warehouse', 'rackCode', 'supplier', 'initialQty', 'remainingQty',
+          'receivedAtMs', 'expiryDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'batchCode', 'productId', 'sku', 'productName', 'unit', 'palletType',
+          'warehouse', 'rackCode', 'supplier', 'initialQty', 'remainingQty',
+          'receivedAtMs', 'expiryDate', 'status', 'notes', 'sageTransactionNo', 'goodsOwner',
+          'createdAt', 'updatedAt'
+        ])
+        && isWorkspaceId(data.ownerId)
+        && data.batchCode is string && data.batchCode.size() >= 2 && data.batchCode.size() <= 50 && data.batchCode.matches('^[A-Z0-9\\-_]+$')
+        && isValidId(data.productId)
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9\\-_]+$')
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && isValidOptionalPalletType(data)
+        && rackMatchesWarehouse(data.warehouse, data.rackCode)
+        && data.supplier is string && data.supplier.size() <= 100
+        && data.initialQty is number && data.initialQty > 0 && data.initialQty <= 100000000
+        && data.remainingQty is number && data.remainingQty >= 0 && data.remainingQty <= data.initialQty
+        && data.receivedAtMs is number && data.receivedAtMs > 0 && data.receivedAtMs <= 4102444800000
+        && data.expiryDate is string && data.expiryDate.size() <= 10 && data.expiryDate.matches('^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$')
+        && data.status is string && data.status in ['active', 'depleted']
+        && ((data.status == 'depleted' && data.remainingQty == 0) || (data.status == 'active' && data.remainingQty > 0))
+        && data.notes is string && data.notes.size() <= 240
+        && isValidOptionalSageTransactionNo(data)
+        && isValidOptionalGoodsOwner(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMovement(data) {
+      return data.keys().hasAll([
+          'ownerId', 'referenceNo', 'type', 'productId', 'sku', 'productName', 'unit',
+          'batchId', 'batchCode', 'warehouse', 'rackCode', 'fromRackCode',
+          'quantity', 'balanceAfter', 'counterparty', 'operatorName', 'notes',
+          'occurredAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'referenceNo', 'type', 'productId', 'sku', 'productName', 'unit',
+          'batchId', 'batchCode', 'warehouse', 'rackCode', 'fromRackCode',
+          'quantity', 'balanceAfter', 'counterparty', 'operatorName', 'notes',
+          'sageTransactionNo', 'doNumber', 'goodsOwner', 'occurredAtMs', 'createdAt'
+        ])
+        && isWorkspaceId(data.ownerId)
+        && data.referenceNo is string && data.referenceNo.size() >= 2 && data.referenceNo.size() <= 50 && data.referenceNo.matches('^[A-Z0-9\\-_]+$')
+        && data.type is string && data.type in ['IN', 'OUT', 'TRANSFER']
+        && isValidId(data.productId)
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9\\-_]+$')
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && isValidId(data.batchId)
+        && data.batchCode is string && data.batchCode.size() >= 2 && data.batchCode.size() <= 50 && data.batchCode.matches('^[A-Z0-9\\-_]+$')
+        && rackMatchesWarehouse(data.warehouse, data.rackCode)
+        && isValidOptionalRackCode(data.fromRackCode)
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 100000000
+        && data.balanceAfter is number && data.balanceAfter >= 0 && data.balanceAfter <= 100000000
+        && data.counterparty is string && data.counterparty.size() <= 100
+        && data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 100
+        && data.notes is string && data.notes.size() <= 240
+        && isValidOptionalSageTransactionNo(data)
+        && isValidOptionalDoNumber(data)
+        && isValidOptionalGoodsOwner(data)
+        && data.occurredAtMs is number && data.occurredAtMs > 0 && data.occurredAtMs <= 4102444800000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBillingRecap(data) {
+      return data.keys().hasAll([
+          'ownerId', 'recapKey', 'referenceNo', 'goodsOwnerOverride',
+          'startTime', 'endTime', 'durationText', 'kerani', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'recapKey', 'referenceNo', 'goodsOwnerOverride',
+          'startTime', 'endTime', 'durationText', 'kerani', 'createdAt', 'updatedAt'
+        ])
+        && isWorkspaceId(data.ownerId)
+        && data.recapKey is string && data.recapKey.size() >= 1 && data.recapKey.size() <= 120
+        && data.referenceNo is string && data.referenceNo.size() >= 2 && data.referenceNo.size() <= 50 && data.referenceNo.matches('^[A-Z0-9\\-_]+$')
+        && data.goodsOwnerOverride is string && data.goodsOwnerOverride in ['', 'Bukit', 'Alokasi', 'Tokoplas']
+        && data.startTime is string && data.startTime.size() <= 10
+        && data.endTime is string && data.endTime.size() <= 10
+        && data.durationText is string && data.durationText.size() <= 40
+        && data.kerani is string && data.kerani.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocationCapacity(data) {
+      return data.keys().hasAll([
+          'ownerId', 'rackCode', 'curahCapacityZak', 'palletanCapacityZak', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'rackCode', 'curahCapacityZak', 'palletanCapacityZak', 'capacityZak', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isWorkspaceId(data.ownerId)
+        && isValidRackCode(data.rackCode)
+        && data.curahCapacityZak is number && data.curahCapacityZak >= 1 && data.curahCapacityZak <= 100000
+        && data.palletanCapacityZak is number && data.palletanCapacityZak >= 1 && data.palletanCapacityZak <= 100000
+        && (!('capacityZak' in data) || (data.capacityZak is number && data.capacityZak >= 1 && data.capacityZak <= 100000))
+        && data.notes is string && data.notes.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /products/{productId} ---
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isWorkspaceId(existing().ownerId);
+      allow list: if isWorkspaceId(existing().ownerId);
+
+      allow create: if isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(productId)
+        && isValidProduct(incoming())
+        && isWorkspaceId(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'unit', 'palletType', 'supplier', 'grade', 'minStock', 'shelfLifeDays', 'updatedAt']);
+
+      allow delete: if isValidId(productId) && isWorkspaceId(existing().ownerId);
+    }
+
+    // --- Collection: /stockBatches/{batchId} ---
+    match /stockBatches/{batchId} {
+      allow get: if isValidId(batchId) && isWorkspaceId(existing().ownerId);
+      allow list: if isWorkspaceId(existing().ownerId);
+
+      allow create: if isValidId(batchId)
+        && isValidStockBatch(incoming())
+        && incoming().status == 'active'
+        && incoming().remainingQty == incoming().initialQty
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && isWorkspaceId(getAfter(/databases/$(database)/documents/products/$(incoming().productId)).data.ownerId);
+
+      allow update: if isValidId(batchId)
+        && isValidStockBatch(incoming())
+        && isWorkspaceId(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().status == 'active'
+            && incoming().productId == existing().productId
+            && incoming().batchCode == existing().batchCode
+            && incoming().receivedAtMs == existing().receivedAtMs
+            && (
+              // Action: FIFO Outbound Deduction
+              (
+                incoming().initialQty == existing().initialQty
+                && incoming().remainingQty < existing().remainingQty
+                && incoming().diff(existing()).affectedKeys().hasOnly(['remainingQty', 'status', 'updatedAt'])
+              )
+              ||
+              // Action: Location Transfer (including to/from Karantina & Perbaikan)
+              (
+                incoming().initialQty == existing().initialQty
+                && incoming().remainingQty == existing().remainingQty
+                && incoming().status == existing().status
+                && incoming().rackCode != existing().rackCode
+                && incoming().diff(existing()).affectedKeys().hasOnly(['warehouse', 'rackCode', 'notes', 'updatedAt'])
+              )
+              ||
+              // Action: Stok Opname Adjustment (surplus or shortage)
+              (
+                incoming().remainingQty != existing().remainingQty
+                && incoming().initialQty >= existing().initialQty
+                && incoming().diff(existing()).affectedKeys().hasOnly(['remainingQty', 'initialQty', 'status', 'notes', 'updatedAt'])
+              )
+              ||
+              // Action: Update metadata / palletType
+              (
+                incoming().initialQty == existing().initialQty
+                && incoming().remainingQty == existing().remainingQty
+                && incoming().diff(existing()).affectedKeys().hasOnly(['expiryDate', 'supplier', 'palletType', 'notes', 'updatedAt'])
+              )
+            )
+          )
+          ||
+          // Action: Outbound Transaction Correction (dapat mengembalikan stok pada batch depleted -> active)
+          (
+            existing().status in ['active', 'depleted']
+            && incoming().productId == existing().productId
+            && incoming().batchCode == existing().batchCode
+            && incoming().receivedAtMs == existing().receivedAtMs
+            && incoming().initialQty == existing().initialQty
+            && incoming().diff(existing()).affectedKeys().hasOnly(['remainingQty', 'status', 'updatedAt'])
+          )
+          ||
+          // Action: Inbound Transaction Correction (koreksi salah input transaksi masuk)
+          (
+            existing().status in ['active', 'depleted']
+            && (
+              incoming().productId == existing().productId
+              || (
+                exists(/databases/$(database)/documents/products/$(incoming().productId))
+                && isWorkspaceId(get(/databases/$(database)/documents/products/$(incoming().productId)).data.ownerId)
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'productId', 'sku', 'productName', 'batchCode', 'palletType',
+              'warehouse', 'rackCode', 'supplier', 'initialQty', 'remainingQty',
+              'receivedAtMs', 'status', 'notes', 'sageTransactionNo', 'goodsOwner', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(batchId) && isWorkspaceId(existing().ownerId);
+    }
+
+    // --- Collection: /movements/{movementId} ---
+    match /movements/{movementId} {
+      allow get: if isValidId(movementId) && isWorkspaceId(existing().ownerId);
+      allow list: if isWorkspaceId(existing().ownerId);
+
+      allow create: if isValidId(movementId)
+        && isValidMovement(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/stockBatches/$(incoming().batchId))
+        && isWorkspaceId(getAfter(/databases/$(database)/documents/stockBatches/$(incoming().batchId)).data.ownerId);
+
+      allow update: if isValidId(movementId)
+        && isValidMovement(incoming())
+        && isWorkspaceId(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().referenceNo == existing().referenceNo
+        && incoming().type == existing().type
+        && incoming().type in ['IN', 'OUT']
+        && !existing().referenceNo.matches('^OPN-.*')
+        && incoming().batchId == existing().batchId
+        && incoming().fromRackCode == existing().fromRackCode
+        && incoming().createdAt == existing().createdAt
+        && existsAfter(/databases/$(database)/documents/stockBatches/$(incoming().batchId))
+        && isWorkspaceId(getAfter(/databases/$(database)/documents/stockBatches/$(incoming().batchId)).data.ownerId)
+        && (
+          // Koreksi transaksi barang masuk (IN)
+          (
+            existing().type == 'IN'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'productId', 'sku', 'productName', 'batchCode',
+              'warehouse', 'rackCode', 'quantity', 'balanceAfter',
+              'counterparty', 'operatorName', 'notes',
+              'sageTransactionNo', 'goodsOwner', 'occurredAtMs'
+            ])
+          )
+          ||
+          // Koreksi transaksi barang keluar (OUT)
+          (
+            existing().type == 'OUT'
+            && incoming().productId == existing().productId
+            && incoming().sku == existing().sku
+            && incoming().productName == existing().productName
+            && incoming().batchCode == existing().batchCode
+            && incoming().warehouse == existing().warehouse
+            && incoming().rackCode == existing().rackCode
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'quantity', 'balanceAfter', 'counterparty', 'operatorName',
+              'notes', 'doNumber', 'goodsOwner', 'occurredAtMs'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(movementId) && isWorkspaceId(existing().ownerId);
+    }
+
+    // --- Collection: /billingRecaps/{recapId} ---
+    match /billingRecaps/{recapId} {
+      allow get: if isValidId(recapId) && isWorkspaceId(existing().ownerId);
+      allow list: if isWorkspaceId(existing().ownerId);
+
+      allow create: if isValidId(recapId)
+        && isValidBillingRecap(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(recapId)
+        && isValidBillingRecap(incoming())
+        && isWorkspaceId(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().recapKey == existing().recapKey
+        && incoming().referenceNo == existing().referenceNo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'goodsOwnerOverride', 'startTime', 'endTime', 'durationText', 'kerani', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(recapId) && isWorkspaceId(existing().ownerId);
+    }
+
+    // --- Collection: /locationCapacities/{capacityId} ---
+    match /locationCapacities/{capacityId} {
+      allow get: if isValidId(capacityId) && isWorkspaceId(existing().ownerId);
+      allow list: if isWorkspaceId(existing().ownerId);
+
+      allow create: if isValidId(capacityId)
+        && isValidLocationCapacity(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(capacityId)
+        && isValidLocationCapacity(incoming())
+        && isWorkspaceId(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().rackCode == existing().rackCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['curahCapacityZak', 'palletanCapacityZak', 'notes', 'updatedAt']);
+
+      allow delete: if isValidId(capacityId) && isWorkspaceId(existing().ownerId);
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "GudangFlow WMS FIFO",
+  "description": "Aplikasi Warehouse Management System (WMS) FIFO dengan denah lokasi pallet Gudang A–H, Karantina, dan Perbaikan (1 zak = 25 kg; curah 50 zak/pallet, palletan 55 zak/pallet).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

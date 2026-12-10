@@ -1,0 +1,529 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Master katalog barang (SKU) untuk manajemen stok gudang FIFO berbasis zak (25 kg/zak) dan pallet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Kode unik barang (SKU).",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama barang.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori barang.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "unit": {
+          "type": "string",
+          "description": "Satuan barang (default Zak = 25 kg).",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "palletType": {
+          "type": "string",
+          "description": "Jenis susunan pallet standar (curah = 50 zak/pallet, palletan = 55 zak/pallet).",
+          "enum": ["curah", "palletan"]
+        },
+        "supplier": {
+          "type": "string",
+          "description": "Pemasok / asal barang default untuk Master SKU.",
+          "maxLength": 100
+        },
+        "grade": {
+          "type": "string",
+          "description": "Grade atau kelas mutu bahan/SKU (opsional).",
+          "maxLength": 50
+        },
+        "minStock": {
+          "type": "number",
+          "description": "Batas minimum stok dalam zak untuk peringatan."
+        },
+        "shelfLifeDays": {
+          "type": "number",
+          "description": "Estimasi umur simpan default dalam hari (0 jika tidak terbatas)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat SKU dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat SKU diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "sku",
+        "name",
+        "category",
+        "unit",
+        "minStock",
+        "shelfLifeDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockBatch": {
+      "title": "StockBatch",
+      "description": "Batch penerimaan barang untuk alokasi FIFO pada lokasi pallet Gudang A–H, Karantina (KR), dan Perbaikan (PB).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchCode": {
+          "type": "string",
+          "description": "Nomor lot / batch unik.",
+          "minLength": 2,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "productId": {
+          "type": "string",
+          "description": "ID dokumen produk terkait.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Salinan kode SKU untuk tampilan cepat.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Salinan nama produk.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "unit": {
+          "type": "string",
+          "description": "Satuan barang (Zak = 25 kg).",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "palletType": {
+          "type": "string",
+          "description": "Jenis susunan pallet di lokasi (curah = 50 zak/pallet, palletan = 55 zak/pallet).",
+          "enum": ["curah", "palletan"]
+        },
+        "warehouse": {
+          "type": "string",
+          "description": "Kode zona gudang (A–H, KR = Karantina, PB = Perbaikan).",
+          "enum": ["A", "B", "C", "D", "E", "F", "G", "H", "KR", "PB"]
+        },
+        "rackCode": {
+          "type": "string",
+          "description": "Kode lokasi pallet valid (A1-A16, B1-B20, C1-C19, D1-D16, E1-E16, F1-F11, G1-G5, H1-H12, KR1-KR8, PB1-PB8).",
+          "minLength": 2,
+          "maxLength": 4,
+          "pattern": "^(A([1-9]|1[0-6])|B([1-9]|1[0-9]|20)|C([1-9]|1[0-9])|D([1-9]|1[0-6])|E([1-9]|1[0-6])|F([1-9]|1[0-1])|G[1-5]|H([1-9]|1[0-2])|KR[1-8]|PB[1-8])$"
+        },
+        "supplier": {
+          "type": "string",
+          "description": "Nama pemasok / asal barang.",
+          "maxLength": 100
+        },
+        "initialQty": {
+          "type": "number",
+          "description": "Jumlah awal diterima (zak, 1 zak = 25 kg)."
+        },
+        "remainingQty": {
+          "type": "number",
+          "description": "Sisa stok aktif saat ini (zak, 1 zak = 25 kg)."
+        },
+        "receivedAtMs": {
+          "type": "number",
+          "description": "Waktu terima (epoch ms) sebagai dasar urutan FIFO."
+        },
+        "expiryDate": {
+          "type": "string",
+          "description": "Tanggal kadaluarsa YYYY-MM-DD atau string kosong.",
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status ketersediaan batch.",
+          "enum": ["active", "depleted"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Catatan tambahan.",
+          "maxLength": 240
+        },
+        "sageTransactionNo": {
+          "type": "string",
+          "description": "Nomor transaksi pada sistem ERP Sage (opsional).",
+          "maxLength": 60
+        },
+        "goodsOwner": {
+          "type": "string",
+          "description": "Kepemilikan barang (Bukit, Alokasi, atau Tokoplas).",
+          "enum": ["Bukit", "Alokasi", "Tokoplas"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat batch dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat batch diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "batchCode",
+        "productId",
+        "sku",
+        "productName",
+        "unit",
+        "warehouse",
+        "rackCode",
+        "supplier",
+        "initialQty",
+        "remainingQty",
+        "receivedAtMs",
+        "expiryDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Movement": {
+      "title": "Movement",
+      "description": "Catatan audit otomatis keluar-masuk dan perpindahan lokasi pallet barang.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceNo": {
+          "type": "string",
+          "description": "Nomor dokumen transaksi (IN-/OUT-/MOV-).",
+          "minLength": 2,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "type": {
+          "type": "string",
+          "description": "Jenis pergerakan barang.",
+          "enum": ["IN", "OUT", "TRANSFER"]
+        },
+        "productId": {
+          "type": "string",
+          "description": "ID produk terkait.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Kode SKU.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Nama barang.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "unit": {
+          "type": "string",
+          "description": "Satuan barang (Zak = 25 kg).",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "batchId": {
+          "type": "string",
+          "description": "ID batch stok terkait.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchCode": {
+          "type": "string",
+          "description": "Kode batch stok.",
+          "minLength": 2,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "warehouse": {
+          "type": "string",
+          "description": "Kode zona gudang aktif / tujuan.",
+          "enum": ["A", "B", "C", "D", "E", "F", "G", "H", "KR", "PB"]
+        },
+        "rackCode": {
+          "type": "string",
+          "description": "Kode lokasi pallet aktif / tujuan.",
+          "minLength": 2,
+          "maxLength": 4,
+          "pattern": "^(A([1-9]|1[0-6])|B([1-9]|1[0-9]|20)|C([1-9]|1[0-9])|D([1-9]|1[0-6])|E([1-9]|1[0-6])|F([1-9]|1[0-1])|G[1-5]|H([1-9]|1[0-2])|KR[1-8]|PB[1-8])$"
+        },
+        "fromRackCode": {
+          "type": "string",
+          "description": "Kode lokasi asal untuk transaksi TRANSFER, atau string kosong.",
+          "maxLength": 4,
+          "pattern": "^(|A([1-9]|1[0-6])|B([1-9]|1[0-9]|20)|C([1-9]|1[0-9])|D([1-9]|1[0-6])|E([1-9]|1[0-6])|F([1-9]|1[0-1])|G[1-5]|H([1-9]|1[0-2])|KR[1-8]|PB[1-8])$"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Jumlah zak yang bergerak (1 zak = 25 kg)."
+        },
+        "balanceAfter": {
+          "type": "number",
+          "description": "Sisa saldo batch setelah transaksi (zak)."
+        },
+        "counterparty": {
+          "type": "string",
+          "description": "Pemasok (IN), Penerima/Tujuan (OUT), atau Alasan Pindah (TRANSFER).",
+          "maxLength": 100
+        },
+        "operatorName": {
+          "type": "string",
+          "description": "Nama operator yang mencatat transaksi.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Catatan transaksi.",
+          "maxLength": 240
+        },
+        "sageTransactionNo": {
+          "type": "string",
+          "description": "Nomor transaksi pada sistem ERP Sage (opsional).",
+          "maxLength": 60
+        },
+        "doNumber": {
+          "type": "string",
+          "description": "Nomor Delivery Order (DO) untuk barang keluar (opsional).",
+          "maxLength": 60
+        },
+        "goodsOwner": {
+          "type": "string",
+          "description": "Kepemilikan barang (Bukit, Alokasi, atau Tokoplas).",
+          "enum": ["Bukit", "Alokasi", "Tokoplas"]
+        },
+        "occurredAtMs": {
+          "type": "number",
+          "description": "Waktu transaksi (epoch ms)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pencatatan."
+        }
+      },
+      "required": [
+        "ownerId",
+        "referenceNo",
+        "type",
+        "productId",
+        "sku",
+        "productName",
+        "unit",
+        "batchId",
+        "batchCode",
+        "warehouse",
+        "rackCode",
+        "fromRackCode",
+        "quantity",
+        "balanceAfter",
+        "counterparty",
+        "operatorName",
+        "notes",
+        "occurredAtMs",
+        "createdAt"
+      ]
+    },
+    "BillingRecap": {
+      "title": "BillingRecap",
+      "description": "Data input manual rincian rekap tagihan pembayaran (Jam Mulai, Jam Selesai, Lama Waktu, Kerani) per transaksi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recapKey": {
+          "type": "string",
+          "description": "Kunci unik grup transaksi (referenceNo + productId + type).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "referenceNo": {
+          "type": "string",
+          "description": "Nomor referensi transaksi terkait.",
+          "minLength": 2,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "goodsOwnerOverride": {
+          "type": "string",
+          "description": "Penetapan kepemilikan barang jika data lama belum memiliki kepemilikan.",
+          "enum": ["", "Bukit", "Alokasi", "Tokoplas"]
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Jam mulai bongkar/muat (HH:MM).",
+          "maxLength": 10
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Jam selesai bongkar/muat (HH:MM).",
+          "maxLength": 10
+        },
+        "durationText": {
+          "type": "string",
+          "description": "Lama waktu pengerjaan (Jam Selesai - Jam Mulai).",
+          "maxLength": 40
+        },
+        "kerani": {
+          "type": "string",
+          "description": "Nama kerani / petugas pencatat.",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat data rekap dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat data rekap diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "recapKey",
+        "referenceNo",
+        "goodsOwnerOverride",
+        "startTime",
+        "endTime",
+        "durationText",
+        "kerani",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocationCapacity": {
+      "title": "LocationCapacity",
+      "description": "Pengaturan kapasitas maksimal per lokasi pallet untuk barang Curah dan Palletan (dalam satuan zak, 1 zak = 25 kg) yang dapat diedit pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik workspace.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rackCode": {
+          "type": "string",
+          "description": "Kode lokasi pallet valid (A1-A16, B1-B20, C1-C19, D1-D16, E1-E16, F1-F11, G1-G5, H1-H12, KR1-KR8, PB1-PB8).",
+          "minLength": 2,
+          "maxLength": 4,
+          "pattern": "^(A([1-9]|1[0-6])|B([1-9]|1[0-9]|20)|C([1-9]|1[0-9])|D([1-9]|1[0-6])|E([1-9]|1[0-6])|F([1-9]|1[0-1])|G[1-5]|H([1-9]|1[0-2])|KR[1-8]|PB[1-8])$"
+        },
+        "curahCapacityZak": {
+          "type": "number",
+          "description": "Kapasitas maksimal lokasi untuk barang Curah dalam satuan zak (1 zak = 25 kg)."
+        },
+        "palletanCapacityZak": {
+          "type": "number",
+          "description": "Kapasitas maksimal lokasi untuk barang Palletan dalam satuan zak (1 zak = 25 kg)."
+        },
+        "capacityZak": {
+          "type": "number",
+          "description": "Field lama kapasitas tunggal (opsional, untuk kompatibilitas mundur)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Catatan kapasitas lokasi (opsional).",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat kapasitas lokasi dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat kapasitas lokasi diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "rackCode",
+        "curahCapacityZak",
+        "palletanCapacityZak",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Katalog master SKU milik workspace."
+    },
+    "/stockBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/StockBatch" },
+      "description": "Batch stok FIFO per lokasi pallet Gudang A–H, Karantina (KR), dan Perbaikan (PB)."
+    },
+    "/movements/{movementId}": {
+      "schema": { "$ref": "#/entities/Movement" },
+      "description": "Log audit keluar-masuk dan transfer lokasi pallet (mendukung koreksi salah input transaksi masuk & keluar)."
+    },
+    "/billingRecaps/{recapId}": {
+      "schema": { "$ref": "#/entities/BillingRecap" },
+      "description": "Data jam mulai, jam selesai, lama waktu, dan kerani untuk rincian rekap tagihan."
+    },
+    "/locationCapacities/{capacityId}": {
+      "schema": { "$ref": "#/entities/LocationCapacity" },
+      "description": "Pengaturan kapasitas zak per lokasi pallet yang dapat diedit oleh pengguna."
+    }
+  }
+}
