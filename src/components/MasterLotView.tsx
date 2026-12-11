@@ -73,9 +73,9 @@ function extractLotCodes(batchCode: string, notes?: string): string[] {
 }
 
 function getOwnerBadgeClass(owner: GoodsOwner | ''): string {
-  if (owner === 'Bukit') return 'bg-sky-50 text-sky-700 border-sky-200';
-  if (owner === 'Alokasi') return 'bg-amber-50 text-amber-700 border-amber-200';
-  if (owner === 'Tokoplas') return 'bg-violet-50 text-violet-700 border-violet-200';
+  if (owner === 'Bukit') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  if (owner === 'Alokasi') return 'bg-amber-50 text-amber-800 border-amber-200';
+  if (owner === 'Tokoplas') return 'bg-lime-50 text-lime-800 border-lime-300';
   return 'bg-slate-50 text-slate-600 border-slate-200';
 }
 
@@ -317,39 +317,39 @@ export function MasterLotView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-cyan-700 via-sky-700 to-blue-700 p-6 text-white shadow-sm">
+      <div className="rounded-2xl bg-gradient-to-r from-emerald-950 via-emerald-800 to-emerald-700 p-4 sm:p-6 text-white shadow-sm">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide text-cyan-50 backdrop-blur-sm">
+            <div className="inline-flex items-center gap-2 rounded-lg bg-yellow-400/20 border border-yellow-300/30 px-3 py-1 text-xs font-semibold tracking-wide text-yellow-200 backdrop-blur-sm">
               <Tags className="h-3.5 w-3.5" />
               DATA LOT DARI BARANG MASUK
             </div>
-            <h1 className="mt-2 font-display text-2xl font-bold tracking-tight">
+            <h1 className="mt-2 font-display text-xl sm:text-2xl font-bold tracking-tight">
               Master Lot
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-cyan-100">
+            <p className="mt-1 max-w-2xl text-xs sm:text-sm text-emerald-100">
               Daftar seluruh nomor Lot yang bersumber dari data Barang Masuk yang diinput operator,
               lengkap dengan kode SKU, grade, pemasok, lokasi pallet, dan status stoknya.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="grid grid-cols-3 gap-2.5 text-left">
-              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur-sm">
-                <p className="text-[11px] font-medium text-cyan-100">Total Lot</p>
-                <p className="font-mono text-lg font-bold text-white tabular-nums">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5 text-left">
+              <div className="rounded-xl border border-white/15 bg-white/10 px-2.5 sm:px-3.5 py-2 backdrop-blur-sm">
+                <p className="text-[11px] font-medium text-emerald-200">Total Lot</p>
+                <p className="font-mono text-base sm:text-lg font-bold text-yellow-300 tabular-nums">
                   {formatNumber(rows.length)}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur-sm">
-                <p className="text-[11px] font-medium text-cyan-100">Lot Aktif</p>
-                <p className="font-mono text-lg font-bold text-white tabular-nums">
+              <div className="rounded-xl border border-white/15 bg-white/10 px-2.5 sm:px-3.5 py-2 backdrop-blur-sm">
+                <p className="text-[11px] font-medium text-emerald-200">Lot Aktif</p>
+                <p className="font-mono text-base sm:text-lg font-bold text-white tabular-nums">
                   {formatNumber(activeLotCount)}
                 </p>
               </div>
-              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur-sm">
-                <p className="text-[11px] font-medium text-cyan-100">SKU Terkait</p>
-                <p className="font-mono text-lg font-bold text-white tabular-nums">
+              <div className="rounded-xl border border-white/15 bg-white/10 px-2.5 sm:px-3.5 py-2 backdrop-blur-sm">
+                <p className="text-[11px] font-medium text-emerald-200">SKU Terkait</p>
+                <p className="font-mono text-base sm:text-lg font-bold text-white tabular-nums">
                   {formatNumber(uniqueSkuCount)}
                 </p>
               </div>
@@ -358,7 +358,7 @@ export function MasterLotView({
             <button
               type="button"
               onClick={onOpenInbound}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-cyan-800 shadow-sm transition-colors hover:bg-cyan-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-yellow-400 px-4 py-2.5 min-h-[42px] text-xs font-bold text-emerald-950 shadow-sm transition-colors hover:bg-yellow-300"
             >
               <ArrowDownToLine className="h-4 w-4" />
               Input Barang Masuk
@@ -378,7 +378,7 @@ export function MasterLotView({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari No. Lot, kode SKU, nama bahan, grade, pemasok, lokasi pallet, atau No. Sage..."
               aria-label="Pencarian Lot"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             {search && (
               <button
@@ -393,7 +393,7 @@ export function MasterLotView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1">
               {(
                 [
                   { id: 'all', label: `Semua (${rows.length})` },
@@ -405,9 +405,9 @@ export function MasterLotView({
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     statusFilter === tab.id
-                      ? 'bg-cyan-600 text-white shadow-sm'
+                      ? 'bg-emerald-700 text-white shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -416,16 +416,16 @@ export function MasterLotView({
               ))}
             </div>
 
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-1">
               {(['ALL', 'Bukit', 'Alokasi'] as const).map((owner) => (
                 <button
                   key={owner}
                   type="button"
                   onClick={() => setOwnerFilter(owner)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
                     ownerFilter === owner
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-yellow-400 text-emerald-950 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 font-semibold'
                   }`}
                 >
                   {owner === 'ALL' ? 'Semua Pemilik' : owner}
@@ -449,7 +449,7 @@ export function MasterLotView({
                 setStatusFilter('all');
                 setOwnerFilter('ALL');
               }}
-              className="font-semibold text-cyan-700 hover:text-cyan-800"
+              className="font-semibold text-emerald-700 hover:text-emerald-800"
             >
               Reset Filter
             </button>
@@ -461,7 +461,7 @@ export function MasterLotView({
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         {rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-600">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
               <Tags className="h-6 w-6" />
             </div>
             <h3 className="mt-3 font-display text-base font-bold text-slate-900">
@@ -474,7 +474,7 @@ export function MasterLotView({
             <button
               type="button"
               onClick={onOpenInbound}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
             >
               <ArrowDownToLine className="h-4 w-4" />
               Input Barang Masuk Sekarang
@@ -491,156 +491,262 @@ export function MasterLotView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">No. Lot</th>
-                  <th className="px-4 py-3">SKU &amp; Nama Bahan</th>
-                  <th className="px-4 py-3">Grade</th>
-                  <th className="px-4 py-3">Pemasok &amp; Pemilik</th>
-                  <th className="px-4 py-3">Lokasi Pallet</th>
-                  <th className="px-4 py-3 text-right">Masuk</th>
-                  <th className="px-4 py-3 text-right">Sisa Stok Batch</th>
-                  <th className="px-4 py-3">Tanggal Masuk &amp; Sage</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {filteredRows.map((row) => {
-                  const hasActive = row.activeStockZak > 0;
-                  return (
-                    <tr key={row.lotCode} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3 align-top">
-                        <div className="flex flex-col gap-1">
-                          <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1 font-mono text-xs font-bold text-cyan-800">
+          <>
+            {/* Mobile Card List */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredRows.map((row) => {
+                const hasActive = row.activeStockZak > 0;
+                return (
+                  <div key={row.lotCode} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-800">
                             {row.lotCode}
                           </span>
-                          {row.multiLotGroupSize > 1 && (
-                            <span className="text-[11px] font-medium text-slate-500">
-                              Gabungan {row.multiLotGroupSize} Lot
+                          {row.grade && (
+                            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              {row.grade}
                             </span>
                           )}
-                          {row.entryCount > 1 && (
-                            <span className="text-[11px] font-medium text-indigo-600">
-                              {row.entryCount}x transaksi masuk
+                          {row.goodsOwner && (
+                            <span
+                              className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getOwnerBadgeClass(
+                                row.goodsOwner
+                              )}`}
+                            >
+                              {row.goodsOwner}
                             </span>
                           )}
                         </div>
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-mono text-[11px] font-bold text-slate-600">
-                          {row.sku}
-                        </div>
-                        <div className="mt-0.5 font-semibold text-slate-900">
+                        <p className="text-sm font-semibold text-slate-900 leading-snug">
                           {row.productName}
-                        </div>
-                      </td>
+                        </p>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          {row.sku}
+                          {row.supplier ? ` · ${row.supplier}` : ''}
+                        </p>
+                      </div>
 
-                      <td className="px-4 py-3 align-top">
-                        {row.grade ? (
-                          <span className="inline-flex rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                            {row.grade}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-medium text-slate-800">
-                          {row.supplier || <span className="text-slate-400">—</span>}
-                        </div>
-                        {row.goodsOwner && (
-                          <span
-                            className={`mt-1 inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getOwnerBadgeClass(
-                              row.goodsOwner
-                            )}`}
-                          >
-                            {row.goodsOwner}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        {row.locations.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {row.locations.map((loc) => (
-                              <span
-                                key={loc}
-                                className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800"
-                              >
-                                {loc}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                        {row.warehouses.length > 0 && (
-                          <div className="mt-1 text-[11px] text-slate-500">
-                            {row.warehouses
-                              .map((w) => getWarehouseDisplayName(w as StockBatch['warehouse']))
-                              .join(', ')}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 text-right align-top">
-                        <div className="font-mono font-bold text-slate-900 tabular-nums">
-                          {formatNumber(row.totalInboundZak)} zak
-                        </div>
-                        <div className="font-mono text-[11px] text-slate-500 tabular-nums">
-                          {formatNumber(zakToKg(row.totalInboundZak))} kg
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 text-right align-top">
+                      <div className="text-right shrink-0 tabular-nums">
                         {hasActive ? (
                           <div>
-                            <span className="inline-flex items-center gap-1 font-mono font-bold text-emerald-700 tabular-nums">
+                            <span className="inline-flex items-center gap-1 font-mono text-sm font-bold text-emerald-700">
                               <PackageCheck className="h-3.5 w-3.5" />
                               {formatNumber(row.activeStockZak)} zak
                             </span>
-                            <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            <p className="font-mono text-[11px] text-slate-500">
                               {formatNumber(zakToKg(row.activeStockZak))} kg
-                            </div>
+                            </p>
                           </div>
                         ) : (
                           <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
                             Habis
                           </span>
                         )}
-                      </td>
+                      </div>
+                    </div>
 
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-medium text-slate-800">
-                          {formatDateTime(row.lastReceivedAtMs)}
-                        </div>
-                        {row.latestSageNo && (
-                          <div className="mt-0.5 font-mono text-[11px] text-cyan-700">
-                            Sage: {row.latestSageNo}
-                          </div>
+                    {row.locations.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {row.locations.map((loc) => (
+                          <span
+                            key={loc}
+                            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800"
+                          >
+                            {loc}
+                          </span>
+                        ))}
+                        {row.warehouses.length > 0 && (
+                          <span className="text-[11px] text-slate-500">
+                            {row.warehouses
+                              .map((w) => getWarehouseDisplayName(w as StockBatch['warehouse']))
+                              .join(', ')}
+                          </span>
                         )}
-                      </td>
+                      </div>
+                    )}
 
-                      <td className="px-4 py-3 text-right align-top">
-                        <button
-                          type="button"
-                          onClick={() => onTrackBatch(row.lotCode)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800 transition-colors"
-                        >
-                          <ScanSearch className="h-3.5 w-3.5" />
-                          Lacak
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                      <div className="space-y-0.5">
+                        <p className="tabular-nums">
+                          Masuk:{' '}
+                          <span className="font-mono font-semibold text-slate-800">
+                            {formatNumber(row.totalInboundZak)} zak
+                          </span>{' '}
+                          · {formatDateTime(row.lastReceivedAtMs)}
+                        </p>
+                        {row.latestSageNo && (
+                          <p className="font-mono text-emerald-700">Sage: {row.latestSageNo}</p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onTrackBatch(row.lotCode)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 min-h-[38px] text-xs font-semibold text-emerald-800 hover:bg-yellow-100 transition-colors shrink-0"
+                      >
+                        <ScanSearch className="h-3.5 w-3.5" />
+                        Lacak
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">No. Lot</th>
+                    <th className="px-4 py-3">SKU &amp; Nama Bahan</th>
+                    <th className="px-4 py-3">Grade</th>
+                    <th className="px-4 py-3">Pemasok &amp; Pemilik</th>
+                    <th className="px-4 py-3">Lokasi Pallet</th>
+                    <th className="px-4 py-3 text-right">Masuk</th>
+                    <th className="px-4 py-3 text-right">Sisa Stok Batch</th>
+                    <th className="px-4 py-3">Tanggal Masuk &amp; Sage</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {filteredRows.map((row) => {
+                    const hasActive = row.activeStockZak > 0;
+                    return (
+                      <tr key={row.lotCode} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3 align-top">
+                          <div className="flex flex-col gap-1">
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-800">
+                              {row.lotCode}
+                            </span>
+                            {row.multiLotGroupSize > 1 && (
+                              <span className="text-[11px] font-medium text-slate-500">
+                                Gabungan {row.multiLotGroupSize} Lot
+                              </span>
+                            )}
+                            {row.entryCount > 1 && (
+                              <span className="text-[11px] font-medium text-amber-700">
+                                {row.entryCount}x transaksi masuk
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3 align-top">
+                          <div className="font-mono text-[11px] font-bold text-slate-600">
+                            {row.sku}
+                          </div>
+                          <div className="mt-0.5 font-semibold text-slate-900">
+                            {row.productName}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3 align-top">
+                          {row.grade ? (
+                            <span className="inline-flex rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              {row.grade}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 align-top">
+                          <div className="font-medium text-slate-800">
+                            {row.supplier || <span className="text-slate-400">—</span>}
+                          </div>
+                          {row.goodsOwner && (
+                            <span
+                              className={`mt-1 inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getOwnerBadgeClass(
+                                row.goodsOwner
+                              )}`}
+                            >
+                              {row.goodsOwner}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 align-top">
+                          {row.locations.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {row.locations.map((loc) => (
+                                <span
+                                  key={loc}
+                                  className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800"
+                                >
+                                  {loc}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                          {row.warehouses.length > 0 && (
+                            <div className="mt-1 text-[11px] text-slate-500">
+                              {row.warehouses
+                                .map((w) => getWarehouseDisplayName(w as StockBatch['warehouse']))
+                                .join(', ')}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 text-right align-top">
+                          <div className="font-mono font-bold text-slate-900 tabular-nums">
+                            {formatNumber(row.totalInboundZak)} zak
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            {formatNumber(zakToKg(row.totalInboundZak))} kg
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3 text-right align-top">
+                          {hasActive ? (
+                            <div>
+                              <span className="inline-flex items-center gap-1 font-mono font-bold text-emerald-700 tabular-nums">
+                                <PackageCheck className="h-3.5 w-3.5" />
+                                {formatNumber(row.activeStockZak)} zak
+                              </span>
+                              <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                                {formatNumber(zakToKg(row.activeStockZak))} kg
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+                              Habis
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 align-top">
+                          <div className="font-medium text-slate-800">
+                            {formatDateTime(row.lastReceivedAtMs)}
+                          </div>
+                          {row.latestSageNo && (
+                            <div className="mt-0.5 font-mono text-[11px] text-emerald-700">
+                              Sage: {row.latestSageNo}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 text-right align-top">
+                          <button
+                            type="button"
+                            onClick={() => onTrackBatch(row.lotCode)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-400 hover:bg-yellow-50 hover:text-emerald-900 transition-colors"
+                          >
+                            <ScanSearch className="h-3.5 w-3.5" />
+                            Lacak
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

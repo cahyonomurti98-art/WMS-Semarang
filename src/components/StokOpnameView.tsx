@@ -13,8 +13,9 @@ import {
 import React, { useMemo, useState } from 'react';
 import { recordStockOpname } from '../services/wmsService';
 import {
-  KG_PER_ZAK,
   WAREHOUSE_DEFINITIONS,
+  kgToZak,
+  normalizeQty,
   zakToKg,
   type Movement,
   type StockBatch,
@@ -76,14 +77,15 @@ export function StokOpnameView({
       const hasInput = raw !== undefined && raw.trim() !== '';
       const num = hasInput ? Number(raw) : NaN;
       const validNum = hasInput && Number.isFinite(num) && num >= 0;
-      const kgRemainder =
-        validNum && inputUnitMode === 'kg' && num > 0 ? num % KG_PER_ZAK : 0;
+      const kgRemainder = 0;
       const physicalZak = validNum
         ? inputUnitMode === 'zak'
-          ? Math.round(num)
-          : Math.floor(num / KG_PER_ZAK)
+          ? normalizeQty(num)
+          : kgToZak(num)
         : null;
-      const diffZak = physicalZak !== null && kgRemainder === 0 ? physicalZak - b.remainingQty : 0;
+      const rawDiff = physicalZak !== null ? physicalZak - b.remainingQty : 0;
+      const absDiff = normalizeQty(Math.abs(rawDiff));
+      const diffZak = physicalZak !== null ? (rawDiff >= 0 ? absDiff : -absDiff) : 0;
       return {
         batch: b,
         raw: raw ?? '',
@@ -103,20 +105,19 @@ export function StokOpnameView({
     let surplusZak = 0;
     let shortageRows = 0;
     let shortageZak = 0;
-    let hasInvalidKg = false;
+    const hasInvalidKg = false;
 
     for (const r of evaluatedRows) {
-      if (r.kgRemainder !== 0) hasInvalidKg = true;
       if (!r.hasInput || r.physicalZak === null) continue;
       counted += 1;
       if (r.diffZak === 0) {
         matched += 1;
       } else if (r.diffZak > 0) {
         surplusRows += 1;
-        surplusZak += r.diffZak;
+        surplusZak = normalizeQty(surplusZak + r.diffZak);
       } else {
         shortageRows += 1;
-        shortageZak += Math.abs(r.diffZak);
+        shortageZak = normalizeQty(shortageZak + Math.abs(r.diffZak));
       }
     }
 
@@ -148,8 +149,8 @@ export function StokOpnameView({
         if (!Number.isFinite(num) || num < 0) continue;
         next[id] =
           nextMode === 'kg'
-            ? String(zakToKg(Math.round(num)))
-            : String(Math.floor(num / KG_PER_ZAK));
+            ? String(zakToKg(normalizeQty(num)))
+            : String(kgToZak(num));
       }
       return next;
     });
@@ -187,11 +188,6 @@ export function StokOpnameView({
     e.preventDefault();
     setError(null);
     setLastSaved(false);
-
-    if (summary.hasInvalidKg) {
-      setError(`Semua stok fisik dalam Kg harus kelipatan ${KG_PER_ZAK} kg (1 zak = ${KG_PER_ZAK} kg).`);
-      return;
-    }
 
     const adjustments = evaluatedRows
       .filter((r) => r.hasInput && r.physicalZak !== null && r.diffZak !== 0)
@@ -287,38 +283,40 @@ export function StokOpnameView({
 
   return (
     <div className="space-y-6">
-      {/* Amber/Orange Hero Header */}
-      <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 rounded-2xl p-6 text-white flex flex-col xl:flex-row xl:items-center justify-between gap-5 shadow-sm">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-white/15 backdrop-blur-xs border border-white/20 flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-6 h-6 text-white" />
+      {/* Green & Yellow Hero Header */}
+      <div className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-amber-600 rounded-2xl p-4 sm:p-6 text-white flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 shadow-sm">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-yellow-400 text-emerald-950 flex items-center justify-center shrink-0 shadow-xs">
+            <ClipboardCheck className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Stok Opname</h1>
-            <p className="text-sm text-amber-50/90 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Stok Opname</h1>
+            <p className="text-xs sm:text-sm text-emerald-50/90 mt-1">
               Cocokkan stok fisik di lantai pallet dengan catatan sistem · selisih otomatis tercatat di Kartu Stok &amp; memperbarui denah
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 xl:border-l xl:border-white/20 xl:pl-6 tabular-nums">
-          <div>
-            <p className="text-xs text-amber-100">Lot Aktif Terpantau</p>
-            <p className="text-xl font-bold font-mono mt-0.5">
-              {formatNumber(summary.total)}{' '}
-              <span className="text-xs font-sans font-medium text-amber-100">lot</span>
-            </p>
-            <p className="text-[11px] font-mono text-amber-100/90">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4 xl:border-l xl:border-white/20 xl:pl-6 tabular-nums">
+          <div className="flex items-baseline sm:block justify-between gap-2">
+            <div>
+              <p className="text-xs text-emerald-100">Lot Aktif Terpantau</p>
+              <p className="text-xl font-bold font-mono text-yellow-300 mt-0.5">
+                {formatNumber(summary.total)}{' '}
+                <span className="text-xs font-sans font-medium text-emerald-100">lot</span>
+              </p>
+            </div>
+            <p className="text-[11px] font-mono text-emerald-100/90">
               {summary.changedCount} selisih siap disesuaikan
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleDownloadExcel}
               disabled={!canExport || exportingExcel}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-400/50 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 min-h-[44px] text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-400/50 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50"
             >
               <FileSpreadsheet className="w-4 h-4" />
               <span>{exportingExcel ? 'Menyiapkan...' : 'Unduh Excel'}</span>
@@ -328,9 +326,9 @@ export function StokOpnameView({
               type="button"
               onClick={handleDownloadPdf}
               disabled={!canExport || exportingPdf}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-white text-slate-900 hover:bg-amber-50 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 min-h-[44px] text-xs font-bold bg-yellow-400 text-emerald-950 hover:bg-yellow-300 rounded-xl transition-colors whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50"
             >
-              <FileDown className="w-4 h-4 text-rose-600" />
+              <FileDown className="w-4 h-4 text-emerald-950" />
               <span>{exportingPdf ? 'Menyiapkan...' : 'Unduh PDF'}</span>
             </button>
           </div>
@@ -338,7 +336,7 @@ export function StokOpnameView({
       </div>
 
       {/* Live Summary KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 tabular-nums">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Sudah Dihitung</p>
           <p className="text-xl font-bold font-mono text-slate-900 mt-1">
@@ -388,24 +386,24 @@ export function StokOpnameView({
         className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs"
       >
         {/* Toolbar */}
-        <div className="p-5 border-b border-slate-100 space-y-4">
+        <div className="p-4 sm:p-5 border-b border-slate-100 space-y-3.5 sm:space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3 flex-1">
-              <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1">
+              <div className="relative flex-1 sm:min-w-[220px] sm:max-w-sm">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari lokasi (A1), SKU, atau nama barang..."
-                  className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-amber-600"
+                  className="w-full pl-9 pr-3 py-2.5 sm:py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600"
                 />
               </div>
 
               <select
                 value={warehouseFilter}
                 onChange={(e) => setWarehouseFilter(e.target.value as 'ALL' | WarehouseCode)}
-                className="px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-amber-600"
+                className="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600"
               >
                 <option value="ALL">Semua Gudang (A–H, KR, PB)</option>
                 {WAREHOUSE_DEFINITIONS.map((w) => (
@@ -416,16 +414,16 @@ export function StokOpnameView({
               </select>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               {/* Colored Zak / Kg toggle */}
               <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => switchUnitMode('zak')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-bold rounded-xl border transition-all ${
                     inputUnitMode === 'zak'
-                      ? 'bg-amber-600 border-amber-700 text-white shadow-xs'
-                      : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
+                      ? 'bg-emerald-700 border-emerald-800 text-white shadow-xs'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
                   }`}
                 >
                   <Package className="w-3.5 h-3.5" />
@@ -434,10 +432,10 @@ export function StokOpnameView({
                 <button
                   type="button"
                   onClick={() => switchUnitMode('kg')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-bold rounded-xl border transition-all ${
                     inputUnitMode === 'kg'
-                      ? 'bg-blue-600 border-blue-700 text-white shadow-xs'
-                      : 'bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100'
+                      ? 'bg-yellow-400 border-yellow-500 text-emerald-950 shadow-xs'
+                      : 'bg-yellow-50 border-yellow-300 text-amber-950 hover:bg-yellow-100'
                   }`}
                 >
                   <Scale className="w-3.5 h-3.5" />
@@ -449,10 +447,10 @@ export function StokOpnameView({
                 type="button"
                 onClick={fillAllMatchSystem}
                 disabled={activeBatches.length === 0}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl transition-colors disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl transition-colors disabled:opacity-50"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Samakan Semua Sesuai Sistem</span>
+                <span>Samakan Semua</span>
               </button>
             </div>
           </div>
@@ -487,155 +485,256 @@ export function StokOpnameView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">Lokasi</th>
-                  <th className="py-3 px-4">Nama Barang</th>
-                  <th className="py-3 px-4 text-right">Stok Sistem</th>
-                  <th className="py-3 px-4">
-                    Stok Fisik ({inputUnitMode === 'zak' ? 'Zak' : 'Kg'})
-                  </th>
-                  <th className="py-3 px-4 text-right">Selisih</th>
-                  <th className="py-3 px-4">Keterangan Selisih</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {evaluatedRows.map((row) => {
-                  const b = row.batch;
-                  const rowHighlight =
-                    row.kgRemainder !== 0
-                      ? 'bg-red-50/40'
-                      : row.hasInput && row.diffZak > 0
-                      ? 'bg-emerald-50/40'
-                      : row.hasInput && row.diffZak < 0
-                      ? 'bg-rose-50/40'
-                      : '';
+          <>
+            {/* Mobile Card List (< md) — thumb-friendly physical count */}
+            <div className="md:hidden divide-y divide-slate-200">
+              {evaluatedRows.map((row) => {
+                const b = row.batch;
+                const cardHighlight =
+                  row.kgRemainder !== 0
+                    ? 'bg-red-50/40'
+                    : row.hasInput && row.diffZak > 0
+                    ? 'bg-emerald-50/40'
+                    : row.hasInput && row.diffZak < 0
+                    ? 'bg-rose-50/40'
+                    : '';
 
-                  return (
-                    <tr key={b.id} className={`transition-colors ${rowHighlight}`}>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="font-mono text-xs font-bold px-2 py-1 rounded-md bg-slate-100 text-slate-900">
-                          {b.rackCode}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-4 min-w-[200px]">
-                        <p className="font-medium text-slate-900 leading-snug">{b.productName}</p>
-                        <p className="text-xs font-mono text-slate-500 mt-0.5 font-semibold">
-                          {b.sku}
-                        </p>
-                      </td>
-
-                      <td className="py-3 px-4 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                        <span className="font-bold text-slate-900">
-                          {formatNumber(b.remainingQty)} zak
-                        </span>
-                        <span className="block text-[11px] text-slate-400">
-                          {formatNumber(zakToKg(b.remainingQty))} kg
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-4 min-w-[190px]">
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min={0}
-                            step={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
-                            value={row.raw}
-                            onChange={(e) => setPhysicalValue(b.id, e.target.value)}
-                            placeholder={
-                              inputUnitMode === 'zak'
-                                ? `${b.remainingQty} zak`
-                                : `${zakToKg(b.remainingQty)} kg`
-                            }
-                            className={`w-28 px-3 py-2 text-sm font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white ${
-                              inputUnitMode === 'zak'
-                                ? 'bg-amber-50/40 border-amber-300 text-slate-900 focus:border-amber-600'
-                                : 'bg-blue-50/40 border-blue-300 text-slate-900 focus:border-blue-600'
-                            }`}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => fillMatchForRow(b)}
-                            className="px-2.5 py-2 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
-                            title="Samakan dengan stok sistem"
-                          >
-                            Sesuai
-                          </button>
+                return (
+                  <div key={b.id} className={`p-4 space-y-3 ${cardHighlight}`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900">
+                            {b.rackCode}
+                          </span>
+                          <span className="text-xs font-mono font-semibold text-slate-500 truncate">
+                            {b.sku}
+                          </span>
                         </div>
-                        {row.kgRemainder !== 0 && (
-                          <p className="text-[11px] text-red-700 mt-1">
-                            Harus kelipatan {KG_PER_ZAK} kg
-                          </p>
-                        )}
-                      </td>
+                        <p className="font-semibold text-sm text-slate-900 mt-1 leading-snug">
+                          {b.productName}
+                        </p>
+                      </div>
+                      <div className="text-right font-mono tabular-nums shrink-0">
+                        <p className="text-[11px] font-sans text-slate-500">Sistem</p>
+                        <p className="text-sm font-bold text-slate-900">
+                          {formatNumber(b.remainingQty)} zak
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {formatNumber(zakToKg(b.remainingQty))} kg
+                        </p>
+                      </div>
+                    </div>
 
-                      <td className="py-3 px-4 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                        {!row.hasInput || row.kgRemainder !== 0 ? (
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={row.raw}
+                          onChange={(e) => setPhysicalValue(b.id, e.target.value)}
+                          placeholder={
+                            inputUnitMode === 'zak'
+                              ? `Fisik (${b.remainingQty} zak)`
+                              : `Fisik (${zakToKg(b.remainingQty)} kg)`
+                          }
+                          className={`w-full px-3.5 py-2.5 min-h-[44px] text-base font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white ${
+                            inputUnitMode === 'zak'
+                              ? 'bg-emerald-50/40 border-emerald-400 text-slate-900 focus:border-emerald-600'
+                              : 'bg-yellow-50/50 border-yellow-400 text-slate-900 focus:border-amber-600'
+                          }`}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fillMatchForRow(b)}
+                        className="px-3.5 py-2.5 min-h-[44px] text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                      >
+                        Sesuai
+                      </button>
+                      <div className="min-w-[74px] text-right font-mono text-xs tabular-nums shrink-0">
+                        {!row.hasInput ? (
                           <span className="text-slate-300">—</span>
                         ) : row.diffZak === 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 text-slate-600 font-semibold">
-                            0 (Sesuai)
+                          <span className="inline-block px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold">
+                            0
                           </span>
                         ) : row.diffZak > 0 ? (
-                          <div>
-                            <span className="font-bold text-emerald-700">
-                              +{formatNumber(row.diffZak)} zak
-                            </span>
-                            <span className="block text-[10px] text-emerald-600">
-                              +{formatNumber(zakToKg(row.diffZak))} kg
-                            </span>
-                          </div>
+                          <span className="font-bold text-emerald-700">
+                            +{formatNumber(row.diffZak)}
+                          </span>
                         ) : (
-                          <div>
-                            <span className="font-bold text-rose-700">
-                              {formatNumber(row.diffZak)} zak
-                            </span>
-                            <span className="block text-[10px] text-rose-600">
-                              {formatNumber(zakToKg(row.diffZak))} kg
-                            </span>
-                          </div>
+                          <span className="font-bold text-rose-700">
+                            {formatNumber(row.diffZak)}
+                          </span>
                         )}
-                      </td>
+                      </div>
+                    </div>
 
-                      <td className="py-3 px-4 min-w-[180px]">
-                        <input
-                          type="text"
-                          value={row.note}
-                          onChange={(e) =>
-                            setNoteByBatchId((prev) => ({ ...prev, [b.id]: e.target.value }))
-                          }
-                          placeholder="Mis. zak robek / selisih hitung"
-                          maxLength={80}
-                          className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-amber-600"
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    <input
+                      type="text"
+                      value={row.note}
+                      onChange={(e) =>
+                        setNoteByBatchId((prev) => ({ ...prev, [b.id]: e.target.value }))
+                      }
+                      placeholder="Keterangan selisih (opsional)"
+                      maxLength={80}
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-3 px-4">Lokasi</th>
+                    <th className="py-3 px-4">Nama Barang</th>
+                    <th className="py-3 px-4 text-right">Stok Sistem</th>
+                    <th className="py-3 px-4">
+                      Stok Fisik ({inputUnitMode === 'zak' ? 'Zak' : 'Kg'})
+                    </th>
+                    <th className="py-3 px-4 text-right">Selisih</th>
+                    <th className="py-3 px-4">Keterangan Selisih</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {evaluatedRows.map((row) => {
+                    const b = row.batch;
+                    const rowHighlight =
+                      row.kgRemainder !== 0
+                        ? 'bg-red-50/40'
+                        : row.hasInput && row.diffZak > 0
+                        ? 'bg-emerald-50/40'
+                        : row.hasInput && row.diffZak < 0
+                        ? 'bg-rose-50/40'
+                        : '';
+
+                    return (
+                      <tr key={b.id} className={`transition-colors ${rowHighlight}`}>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span className="font-mono text-xs font-bold px-2 py-1 rounded-md bg-slate-100 text-slate-900">
+                            {b.rackCode}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 min-w-[200px]">
+                          <p className="font-medium text-slate-900 leading-snug">{b.productName}</p>
+                          <p className="text-xs font-mono text-slate-500 mt-0.5 font-semibold">
+                            {b.sku}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                          <span className="font-bold text-slate-900">
+                            {formatNumber(b.remainingQty)} zak
+                          </span>
+                          <span className="block text-[11px] text-slate-400">
+                            {formatNumber(zakToKg(b.remainingQty))} kg
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 min-w-[190px]">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              step="any"
+                              value={row.raw}
+                              onChange={(e) => setPhysicalValue(b.id, e.target.value)}
+                              placeholder={
+                                inputUnitMode === 'zak'
+                                  ? `${b.remainingQty} zak`
+                                  : `${zakToKg(b.remainingQty)} kg`
+                              }
+                              className={`w-28 px-3 py-2 text-sm font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white ${
+                                inputUnitMode === 'zak'
+                                  ? 'bg-emerald-50/40 border-emerald-400 text-slate-900 focus:border-emerald-600'
+                                  : 'bg-yellow-50/50 border-yellow-400 text-slate-900 focus:border-amber-600'
+                              }`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => fillMatchForRow(b)}
+                              className="px-2.5 py-2 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+                              title="Samakan dengan stok sistem"
+                            >
+                              Sesuai
+                            </button>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                          {!row.hasInput ? (
+                            <span className="text-slate-300">—</span>
+                          ) : row.diffZak === 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 text-slate-600 font-semibold">
+                              0 (Sesuai)
+                            </span>
+                          ) : row.diffZak > 0 ? (
+                            <div>
+                              <span className="font-bold text-emerald-700">
+                                +{formatNumber(row.diffZak)} zak
+                              </span>
+                              <span className="block text-[10px] text-emerald-600">
+                                +{formatNumber(zakToKg(row.diffZak))} kg
+                              </span>
+                            </div>
+                          ) : (
+                            <div>
+                              <span className="font-bold text-rose-700">
+                                {formatNumber(row.diffZak)} zak
+                              </span>
+                              <span className="block text-[10px] text-rose-600">
+                                {formatNumber(zakToKg(row.diffZak))} kg
+                              </span>
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 min-w-[180px]">
+                          <input
+                            type="text"
+                            value={row.note}
+                            onChange={(e) =>
+                              setNoteByBatchId((prev) => ({ ...prev, [b.id]: e.target.value }))
+                            }
+                            placeholder="Mis. zak robek / selisih hitung"
+                            maxLength={80}
+                            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Footer Submit Bar */}
-        <div className="p-5 bg-slate-50/70 border-t border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 bg-slate-50/70 border-t border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
           <input
             type="text"
             value={globalNote}
             onChange={(e) => setGlobalNote(e.target.value)}
-            placeholder="Catatan umum Stok Opname (mis. Opname bulanan Desember - Shift 1)"
+            placeholder="Catatan umum Stok Opname (mis. Opname bulanan - Shift 1)"
             maxLength={100}
-            className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-amber-600"
+            className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-600"
           />
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] text-sm font-medium text-slate-600 hover:text-slate-900 bg-white sm:bg-transparent border border-slate-200 sm:border-transparent hover:bg-slate-200/70 rounded-xl transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Reset Hitungan</span>
@@ -643,7 +742,7 @@ export function StokOpnameView({
             <button
               type="submit"
               disabled={saving || summary.changedCount === 0 || summary.hasInvalidKg}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-amber-600 text-white rounded-xl hover:bg-amber-700 transition-colors shadow-xs disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-semibold bg-emerald-700 text-white rounded-xl hover:bg-emerald-800 transition-colors shadow-xs disabled:opacity-50"
             >
               <ClipboardCheck className="w-4 h-4" />
               <span>
@@ -658,11 +757,11 @@ export function StokOpnameView({
 
       {/* Opname History */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900">
             Riwayat Penyesuaian Stok Opname ({opnameHistory.length})
           </h2>
-          <span className="text-xs text-slate-500">Audit otomatis OPN</span>
+          <span className="text-xs text-slate-500 shrink-0">Audit otomatis OPN</span>
         </div>
 
         {opnameHistory.length === 0 ? (
@@ -670,69 +769,107 @@ export function StokOpnameView({
             Belum ada penyesuaian Stok Opname yang tercatat.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-2.5 px-5">Tanggal &amp; Waktu</th>
-                  <th className="py-2.5 px-5">Nama Barang</th>
-                  <th className="py-2.5 px-5">Lokasi</th>
-                  <th className="py-2.5 px-5 text-right">Selisih</th>
-                  <th className="py-2.5 px-5 text-right">Saldo Akhir</th>
-                  <th className="py-2.5 px-5">Keterangan &amp; Petugas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {opnameHistory.map((m) => {
-                  const isSurplus = m.type === 'IN';
-                  return (
-                    <tr key={m.id} className="hover:bg-amber-50/30 transition-colors">
-                      <td className="py-2.5 px-5 whitespace-nowrap">
-                        <p className="text-xs font-medium text-slate-800 tabular-nums">
-                          {formatDateTime(m.occurredAtMs)}
-                        </p>
-                      </td>
-                      <td className="py-2.5 px-5">
-                        <p className="font-medium text-slate-900">{m.productName}</p>
+          <>
+            <div className="md:hidden divide-y divide-slate-100">
+              {opnameHistory.map((m) => {
+                const isSurplus = m.type === 'IN';
+                return (
+                  <div key={m.id} className="p-4 space-y-1.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-900">
+                            {m.rackCode}
+                          </span>
+                          <span className="text-xs text-slate-500 tabular-nums">
+                            {formatDateTime(m.occurredAtMs)}
+                          </span>
+                        </div>
+                        <p className="font-semibold text-sm text-slate-900 mt-1">{m.productName}</p>
                         <p className="text-xs font-mono text-slate-500">{m.sku}</p>
-                      </td>
-                      <td className="py-2.5 px-5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
-                        {m.rackCode}
-                      </td>
-                      <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                        <span
-                          className={`font-bold ${
-                            isSurplus ? 'text-emerald-700' : 'text-rose-700'
-                          }`}
-                        >
+                      </div>
+                      <div className="text-right font-mono text-xs tabular-nums shrink-0">
+                        <p className={`font-bold ${isSurplus ? 'text-emerald-700' : 'text-rose-700'}`}>
                           {isSurplus ? '+' : '-'}
                           {formatNumber(m.quantity)} zak
-                        </span>
-                        <span className="block text-[11px] text-slate-400">
-                          {isSurplus ? '+' : '-'}
-                          {formatNumber(zakToKg(m.quantity))} kg
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                        <span className="font-semibold text-slate-900">
-                          {formatNumber(m.balanceAfter)} zak
-                        </span>
-                      </td>
-                      <td
-                        className="py-2.5 px-5 text-xs text-slate-600 max-w-[260px] truncate"
-                        title={m.notes || ''}
-                      >
-                        {m.notes || m.counterparty}
-                        <span className="block text-[10px] text-slate-400">
-                          Oleh: {m.operatorName}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Saldo: {formatNumber(m.balanceAfter)} zak
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      {m.notes || m.counterparty} · Oleh: {m.operatorName}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-2.5 px-5">Tanggal &amp; Waktu</th>
+                    <th className="py-2.5 px-5">Nama Barang</th>
+                    <th className="py-2.5 px-5">Lokasi</th>
+                    <th className="py-2.5 px-5 text-right">Selisih</th>
+                    <th className="py-2.5 px-5 text-right">Saldo Akhir</th>
+                    <th className="py-2.5 px-5">Keterangan &amp; Petugas</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {opnameHistory.map((m) => {
+                    const isSurplus = m.type === 'IN';
+                    return (
+                      <tr key={m.id} className="hover:bg-amber-50/30 transition-colors">
+                        <td className="py-2.5 px-5 whitespace-nowrap">
+                          <p className="text-xs font-medium text-slate-800 tabular-nums">
+                            {formatDateTime(m.occurredAtMs)}
+                          </p>
+                        </td>
+                        <td className="py-2.5 px-5">
+                          <p className="font-medium text-slate-900">{m.productName}</p>
+                          <p className="text-xs font-mono text-slate-500">{m.sku}</p>
+                        </td>
+                        <td className="py-2.5 px-5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                          {m.rackCode}
+                        </td>
+                        <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                          <span
+                            className={`font-bold ${
+                              isSurplus ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {isSurplus ? '+' : '-'}
+                            {formatNumber(m.quantity)} zak
+                          </span>
+                          <span className="block text-[11px] text-slate-400">
+                            {isSurplus ? '+' : '-'}
+                            {formatNumber(zakToKg(m.quantity))} kg
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                          <span className="font-semibold text-slate-900">
+                            {formatNumber(m.balanceAfter)} zak
+                          </span>
+                        </td>
+                        <td
+                          className="py-2.5 px-5 text-xs text-slate-600 max-w-[260px] truncate"
+                          title={m.notes || ''}
+                        >
+                          {m.notes || m.counterparty}
+                          <span className="block text-[10px] text-slate-400">
+                            Oleh: {m.operatorName}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

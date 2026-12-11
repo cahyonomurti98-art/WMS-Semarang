@@ -203,7 +203,7 @@ export function ReportsView({
             type="button"
             onClick={onRequestResetTransactions}
             disabled={!hasTransactions}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-rose-200 text-rose-700 rounded-lg hover:bg-rose-50 transition-colors whitespace-nowrap disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-medium bg-white border border-rose-200 text-rose-700 rounded-lg hover:bg-rose-50 transition-colors whitespace-nowrap disabled:opacity-45"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Reset Transaksi</span>
@@ -211,7 +211,7 @@ export function ReportsView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-medium bg-white border border-emerald-200 text-emerald-900 rounded-lg hover:bg-emerald-50 transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Cetak</span>
@@ -220,7 +220,7 @@ export function ReportsView({
             type="button"
             onClick={handleExport}
             disabled={filteredMovements.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-blue-700 text-white rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-bold bg-yellow-400 text-emerald-950 rounded-lg hover:bg-yellow-300 transition-colors whitespace-nowrap disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Unduh CSV</span>
@@ -231,7 +231,7 @@ export function ReportsView({
       {/* Filters Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 no-print">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg max-w-full overflow-x-auto">
             {(
               [
                 ['today', 'Hari Ini'],
@@ -245,10 +245,10 @@ export function ReportsView({
                 key={val}
                 type="button"
                 onClick={() => setPreset(val)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                   preset === val
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-emerald-900'
                 }`}
               >
                 {label}
@@ -256,11 +256,11 @@ export function ReportsView({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <select
               value={warehouseFilter}
               onChange={(e) => setWarehouseFilter(e.target.value as 'ALL' | WarehouseCode)}
-              className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:bg-white focus:border-blue-600"
+              className="flex-1 sm:flex-initial px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               <option value="ALL">Semua Zona (A–H, KR, PB)</option>
               {WAREHOUSE_DEFINITIONS.map((w) => (
@@ -273,7 +273,7 @@ export function ReportsView({
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as 'ALL' | MovementType)}
-              className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:bg-white focus:border-blue-600"
+              className="flex-1 sm:flex-initial px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               <option value="ALL">Semua Tipe</option>
               <option value="IN">Barang Masuk (IN)</option>
@@ -358,7 +358,7 @@ export function ReportsView({
       </div>
 
       {/* Report Sub-tabs */}
-      <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start w-fit no-print">
+      <div className="flex items-center gap-1 p-1 bg-emerald-100/70 border border-emerald-200 rounded-lg self-start max-w-full overflow-x-auto no-print">
         {(
           [
             ['log', `Rincian Transaksi (${filteredMovements.length})`],
@@ -370,10 +370,10 @@ export function ReportsView({
             key={val}
             type="button"
             onClick={() => setTab(val)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap tabular-nums ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap tabular-nums ${
               tab === val
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'text-emerald-900 hover:bg-white/70'
             }`}
           >
             {label}
@@ -391,159 +391,284 @@ export function ReportsView({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                    <th className="py-3 px-4">Tanggal &amp; Waktu</th>
-                    <th className="py-3 px-4">Tipe</th>
-                    <th className="py-3 px-4">Barang &amp; Batch</th>
-                    <th className="py-3 px-4">Rak</th>
-                    <th className="py-3 px-4 text-right">Jumlah</th>
-                    <th className="py-3 px-4 text-right">Saldo Batch</th>
-                    <th className="py-3 px-4">Pemasok / Tujuan</th>
-                    {onEditTransaction && <th className="py-3 px-4 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredMovements.map((m) => (
-                    <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-2.5 px-4 whitespace-nowrap">
-                        <p className="text-xs font-medium text-slate-800 tabular-nums">
-                          {formatDateTime(m.occurredAtMs)}
-                        </p>
-                        {m.sageTransactionNo && (
-                          <p className="font-mono text-[11px] font-medium text-emerald-700 mt-0.5">
-                            Sage: {m.sageTransactionNo}
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 whitespace-nowrap text-xs font-semibold">
-                        <span
-                          className={
-                            m.type === 'IN'
-                              ? 'text-emerald-700'
-                              : m.type === 'OUT'
-                              ? 'text-red-700'
-                              : 'text-blue-700'
-                          }
-                        >
-                          {m.type === 'IN' ? 'Masuk' : m.type === 'OUT' ? 'Keluar FIFO' : 'Pindah Rak'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 min-w-[200px]">
-                        <p className="font-medium text-slate-900">{m.productName}</p>
-                        <p className="text-xs font-mono text-slate-500">
+            <>
+              {/* Mobile Log Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {filteredMovements.map((m) => (
+                  <div key={m.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                              m.type === 'IN'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : m.type === 'OUT'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {m.type === 'IN' ? 'Masuk' : m.type === 'OUT' ? 'Keluar FIFO' : 'Pindah Rak'}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-slate-700">
+                            {m.type === 'TRANSFER' && m.fromRackCode
+                              ? `${m.fromRackCode} → ${m.rackCode}`
+                              : m.rackCode}
+                          </span>
+                          <span className="text-[11px] text-slate-400 tabular-nums">
+                            {formatDateTime(m.occurredAtMs)}
+                          </span>
+                        </div>
+
+                        <p className="text-sm font-semibold text-slate-900 mt-1">{m.productName}</p>
+                        <p className="text-[11px] font-mono text-slate-500">
                           {m.sku} ·{' '}
                           <button
                             type="button"
                             onClick={() => onTrackBatch(m.batchCode)}
-                            className="text-blue-700 hover:underline"
+                            className="text-emerald-700 underline font-medium"
                           >
                             {m.batchCode}
                           </button>
+                          {m.sageTransactionNo ? ` · Sage: ${m.sageTransactionNo}` : ''}
                         </p>
-                      </td>
-                      <td className="py-2.5 px-4 font-mono text-xs font-medium text-slate-800 whitespace-nowrap">
-                        {m.type === 'TRANSFER' && m.fromRackCode
-                          ? `${m.fromRackCode} → ${m.rackCode}`
-                          : m.rackCode}
-                      </td>
-                      <td
-                        className={`py-2.5 px-4 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
-                          m.type === 'IN'
-                            ? 'text-emerald-700'
-                            : m.type === 'OUT'
-                            ? 'text-red-700'
-                            : 'text-slate-700'
-                        }`}
-                      >
-                        <span className="font-semibold">
+                      </div>
+
+                      <div className="text-right shrink-0 tabular-nums">
+                        <p
+                          className={`font-mono text-sm font-bold ${
+                            m.type === 'IN'
+                              ? 'text-emerald-700'
+                              : m.type === 'OUT'
+                              ? 'text-red-700'
+                              : 'text-slate-800'
+                          }`}
+                        >
                           {m.type === 'IN' ? '+' : m.type === 'OUT' ? '-' : ''}
                           {formatNumber(m.quantity)} zak
-                        </span>
-                        <span className="block text-[10px] text-slate-400">
-                          {formatNumber(zakToKg(m.quantity))} kg
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                        {formatNumber(m.balanceAfter)} zak
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-600 max-w-[200px]">
-                        <p className="truncate font-medium text-slate-800">{m.counterparty || '—'}</p>
-                        <p className="truncate text-slate-400">{m.operatorName}</p>
-                      </td>
-                      {onEditTransaction && (
-                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                          {(m.type === 'IN' || m.type === 'OUT') &&
-                          !m.referenceNo.startsWith('OPN-') ? (
-                            <button
-                              type="button"
-                              onClick={() => onEditTransaction(m)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border rounded-lg transition-colors ${
-                                m.type === 'IN'
-                                  ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
-                                  : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
-                              }`}
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Edit</span>
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">—</span>
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          Saldo: {formatNumber(m.balanceAfter)} zak
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-xs text-slate-500">
+                      <span className="truncate">
+                        {m.counterparty || '—'} · {m.operatorName}
+                      </span>
+                      {onEditTransaction &&
+                        (m.type === 'IN' || m.type === 'OUT') &&
+                        !m.referenceNo.startsWith('OPN-') && (
+                          <button
+                            type="button"
+                            onClick={() => onEditTransaction(m)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] text-xs font-semibold border rounded-lg transition-colors shrink-0 ${
+                              m.type === 'IN'
+                                ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                                : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
+                            }`}
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Log Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                      <th className="py-3 px-4">Tanggal &amp; Waktu</th>
+                      <th className="py-3 px-4">Tipe</th>
+                      <th className="py-3 px-4">Barang &amp; Batch</th>
+                      <th className="py-3 px-4">Rak</th>
+                      <th className="py-3 px-4 text-right">Jumlah</th>
+                      <th className="py-3 px-4 text-right">Saldo Batch</th>
+                      <th className="py-3 px-4">Pemasok / Tujuan</th>
+                      {onEditTransaction && <th className="py-3 px-4 text-right">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {filteredMovements.map((m) => (
+                      <tr key={m.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <p className="text-xs font-medium text-slate-800 tabular-nums">
+                            {formatDateTime(m.occurredAtMs)}
+                          </p>
+                          {m.sageTransactionNo && (
+                            <p className="font-mono text-[11px] font-medium text-emerald-700 mt-0.5">
+                              Sage: {m.sageTransactionNo}
+                            </p>
                           )}
                         </td>
-                      )}
+                        <td className="py-2.5 px-4 whitespace-nowrap text-xs font-semibold">
+                          <span
+                            className={
+                              m.type === 'IN'
+                                ? 'text-emerald-700'
+                                : m.type === 'OUT'
+                                ? 'text-red-700'
+                                : 'text-amber-700'
+                            }
+                          >
+                            {m.type === 'IN' ? 'Masuk' : m.type === 'OUT' ? 'Keluar FIFO' : 'Pindah Rak'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 min-w-[200px]">
+                          <p className="font-medium text-slate-900">{m.productName}</p>
+                          <p className="text-xs font-mono text-slate-500">
+                            {m.sku} ·{' '}
+                            <button
+                              type="button"
+                              onClick={() => onTrackBatch(m.batchCode)}
+                              className="text-emerald-700 hover:underline font-medium"
+                            >
+                              {m.batchCode}
+                            </button>
+                          </p>
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-xs font-medium text-slate-800 whitespace-nowrap">
+                          {m.type === 'TRANSFER' && m.fromRackCode
+                            ? `${m.fromRackCode} → ${m.rackCode}`
+                            : m.rackCode}
+                        </td>
+                        <td
+                          className={`py-2.5 px-4 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                            m.type === 'IN'
+                              ? 'text-emerald-700'
+                              : m.type === 'OUT'
+                              ? 'text-red-700'
+                              : 'text-slate-700'
+                          }`}
+                        >
+                          <span className="font-semibold">
+                            {m.type === 'IN' ? '+' : m.type === 'OUT' ? '-' : ''}
+                            {formatNumber(m.quantity)} zak
+                          </span>
+                          <span className="block text-[10px] text-slate-400">
+                            {formatNumber(zakToKg(m.quantity))} kg
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
+                          {formatNumber(m.balanceAfter)} zak
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-slate-600 max-w-[200px]">
+                          <p className="truncate font-medium text-slate-800">{m.counterparty || '—'}</p>
+                          <p className="truncate text-slate-400">{m.operatorName}</p>
+                        </td>
+                        {onEditTransaction && (
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            {(m.type === 'IN' || m.type === 'OUT') &&
+                            !m.referenceNo.startsWith('OPN-') ? (
+                              <button
+                                type="button"
+                                onClick={() => onEditTransaction(m)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border rounded-lg transition-colors ${
+                                  m.type === 'IN'
+                                    ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200'
+                                    : 'text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200'
+                                }`}
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )
+        ) : tab === 'warehouse' ? (
+          <>
+            {/* Mobile Zone Recap Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {warehouseRecap.map((w) => (
+                <div key={w.code} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-sm text-slate-900">{w.name}</p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {w.zoneLabel} · {w.occupiedRacks}/{w.rackCount} rak (
+                        {Math.round((w.occupiedRacks / w.rackCount) * 100)}%)
+                      </p>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <p className="font-mono text-sm font-bold text-slate-900">
+                        {formatNumber(w.currentStock)} zak
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {formatNumber(zakToKg(w.currentStock))} kg
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
+                    <span className="text-emerald-700 font-semibold">+{formatNumber(w.inQty)}</span>
+                    <span className="text-red-700 font-semibold">-{formatNumber(w.outQty)}</span>
+                    <span className="text-slate-600">
+                      Net: {w.net > 0 ? '+' : ''}
+                      {formatNumber(w.net)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Zone Recap Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-3 px-4">Gudang</th>
+                    <th className="py-3 px-4">Rentang Rak</th>
+                    <th className="py-3 px-4 text-right">Okupansi</th>
+                    <th className="py-3 px-4 text-right">Masuk</th>
+                    <th className="py-3 px-4 text-right">Keluar</th>
+                    <th className="py-3 px-4 text-right">Selisih Bersih</th>
+                    <th className="py-3 px-4 text-right">Stok Aktif Saat Ini</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {warehouseRecap.map((w) => (
+                    <tr key={w.code} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-4 font-semibold text-slate-900">{w.name}</td>
+                      <td className="py-3 px-4 font-mono text-xs text-slate-600">{w.zoneLabel}</td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-700 tabular-nums">
+                        {w.occupiedRacks} / {w.rackCount} rak (
+                        {Math.round((w.occupiedRacks / w.rackCount) * 100)}%)
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-emerald-700 font-medium tabular-nums">
+                        +{formatNumber(w.inQty)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-red-700 font-medium tabular-nums">
+                        -{formatNumber(w.outQty)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-900 tabular-nums">
+                        {w.net > 0 ? '+' : ''}
+                        {formatNumber(w.net)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs font-bold text-slate-900 tabular-nums">
+                        <span>{formatNumber(w.currentStock)} zak</span>
+                        <span className="block text-[10px] font-normal text-slate-400">
+                          {formatNumber(zakToKg(w.currentStock))} kg
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )
-        ) : tab === 'warehouse' ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">Gudang</th>
-                  <th className="py-3 px-4">Rentang Rak</th>
-                  <th className="py-3 px-4 text-right">Okupansi</th>
-                  <th className="py-3 px-4 text-right">Masuk</th>
-                  <th className="py-3 px-4 text-right">Keluar</th>
-                  <th className="py-3 px-4 text-right">Selisih Bersih</th>
-                  <th className="py-3 px-4 text-right">Stok Aktif Saat Ini</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {warehouseRecap.map((w) => (
-                  <tr key={w.code} className="hover:bg-slate-50/80">
-                    <td className="py-3 px-4 font-semibold text-slate-900">{w.name}</td>
-                    <td className="py-3 px-4 font-mono text-xs text-slate-600">{w.zoneLabel}</td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-slate-700 tabular-nums">
-                      {w.occupiedRacks} / {w.rackCount} rak (
-                      {Math.round((w.occupiedRacks / w.rackCount) * 100)}%)
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-emerald-700 font-medium tabular-nums">
-                      +{formatNumber(w.inQty)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-red-700 font-medium tabular-nums">
-                      -{formatNumber(w.outQty)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-slate-900 tabular-nums">
-                      {w.net > 0 ? '+' : ''}
-                      {formatNumber(w.net)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs font-bold text-slate-900 tabular-nums">
-                      <span>{formatNumber(w.currentStock)} zak</span>
-                      <span className="block text-[10px] font-normal text-slate-400">
-                        {formatNumber(zakToKg(w.currentStock))} kg
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          </>
         ) : skuRecap.length === 0 ? (
           <div className="py-14 text-center px-4">
             <p className="text-sm font-medium text-slate-700">
@@ -551,45 +676,83 @@ export function ReportsView({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-3 px-4">SKU</th>
-                  <th className="py-3 px-4">Nama Barang</th>
-                  <th className="py-3 px-4 text-right">Frekuensi</th>
-                  <th className="py-3 px-4 text-right">Total Masuk</th>
-                  <th className="py-3 px-4 text-right">Total Keluar</th>
-                  <th className="py-3 px-4 text-right">Stok Akhir Aktif</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {skuRecap.map((r) => (
-                  <tr key={r.sku} className="hover:bg-slate-50/80">
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900">
-                      {r.sku}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-slate-900">{r.productName}</td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-slate-600 tabular-nums">
-                      {r.txCount}x
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-emerald-700 font-medium tabular-nums">
-                      +{formatNumber(r.inQty)} zak
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs text-red-700 font-medium tabular-nums">
-                      -{formatNumber(r.outQty)} zak
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-xs font-bold text-slate-900 tabular-nums">
-                      <span>{formatNumber(r.currentStock)} zak</span>
-                      <span className="block text-[10px] font-normal text-slate-400">
+          <>
+            {/* Mobile SKU Recap Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {skuRecap.map((r) => (
+                <div key={r.sku} className="p-4 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="font-mono text-xs font-bold text-emerald-800">{r.sku}</span>
+                      <p className="text-sm font-semibold text-slate-900 leading-snug">
+                        {r.productName}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <p className="font-mono text-sm font-bold text-slate-900">
+                        {formatNumber(r.currentStock)} zak
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-500">
                         {formatNumber(zakToKg(r.currentStock))} kg
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-mono tabular-nums pt-0.5">
+                    <span className="text-slate-500">{r.txCount}x mutasi</span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-emerald-700 font-semibold">
+                        +{formatNumber(r.inQty)} zak
                       </span>
-                    </td>
+                      <span className="text-red-700 font-semibold">
+                        -{formatNumber(r.outQty)} zak
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop SKU Recap Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-3 px-4">SKU</th>
+                    <th className="py-3 px-4">Nama Barang</th>
+                    <th className="py-3 px-4 text-right">Frekuensi</th>
+                    <th className="py-3 px-4 text-right">Total Masuk</th>
+                    <th className="py-3 px-4 text-right">Total Keluar</th>
+                    <th className="py-3 px-4 text-right">Stok Akhir Aktif</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {skuRecap.map((r) => (
+                    <tr key={r.sku} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900">
+                        {r.sku}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-slate-900">{r.productName}</td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-600 tabular-nums">
+                        {r.txCount}x
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-emerald-700 font-medium tabular-nums">
+                        +{formatNumber(r.inQty)} zak
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-red-700 font-medium tabular-nums">
+                        -{formatNumber(r.outQty)} zak
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs font-bold text-slate-900 tabular-nums">
+                        <span>{formatNumber(r.currentStock)} zak</span>
+                        <span className="block text-[10px] font-normal text-slate-400">
+                          {formatNumber(zakToKg(r.currentStock))} kg
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

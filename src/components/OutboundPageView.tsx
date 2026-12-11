@@ -18,6 +18,8 @@ import {
   OUTBOUND_GOODS_OWNERS,
   getWarehouseDisplayName,
   isHoldWarehouse,
+  kgToZak,
+  normalizeQty,
   zakToKg,
   type GoodsOwner,
   type Movement,
@@ -108,11 +110,8 @@ export function OutboundPageView({
   const selectedEntry = productsWithStock.find((x) => x.product.id === activeProductId);
 
   const numericRaw = Number(rawQty) || 0;
-  const kgRemainder = inputUnitMode === 'kg' && numericRaw > 0 ? numericRaw % KG_PER_ZAK : 0;
   const reqQty =
-    inputUnitMode === 'zak'
-      ? Math.max(0, Math.round(numericRaw))
-      : Math.max(0, Math.floor(numericRaw / KG_PER_ZAK));
+    inputUnitMode === 'zak' ? normalizeQty(numericRaw) : kgToZak(numericRaw);
 
   const productActiveBatches = useMemo(() => {
     return sortBatchesFifo(
@@ -186,27 +185,28 @@ export function OutboundPageView({
       }
     }
 
-    const totalAvailable = prioritized.reduce((s, b) => s + b.remainingQty, 0);
+    const totalAvailable = normalizeQty(prioritized.reduce((s, b) => s + b.remainingQty, 0));
     const fifoIndexMap = new Map<string, number>();
     productActiveBatches.forEach((b, idx) => fifoIndexMap.set(b.id, idx + 1));
 
     const lines = [];
-    let remainingToTake = Math.max(0, reqQty);
+    let remainingToTake = normalizeQty(reqQty);
     for (const batch of prioritized) {
       if (remainingToTake <= 0) break;
-      const takeQty = Math.min(batch.remainingQty, remainingToTake);
+      const takeQty = normalizeQty(Math.min(batch.remainingQty, remainingToTake));
+      if (takeQty <= 0) continue;
       lines.push({
         batch,
         takeQty,
-        remainingAfter: batch.remainingQty - takeQty,
+        remainingAfter: normalizeQty(batch.remainingQty - takeQty),
         fifoRank: fifoIndexMap.get(batch.id) ?? 1,
       });
-      remainingToTake -= takeQty;
+      remainingToTake = normalizeQty(remainingToTake - takeQty);
     }
 
     return {
       lines,
-      totalAllocated: reqQty - remainingToTake,
+      totalAllocated: normalizeQty(reqQty - remainingToTake),
       shortfall: remainingToTake,
       totalAvailable,
     };
@@ -260,7 +260,7 @@ export function OutboundPageView({
     let count = 0;
     for (const m of movements) {
       if (m.type === 'OUT' && m.occurredAtMs >= start) {
-        zak += m.quantity;
+        zak = normalizeQty(zak + m.quantity);
         count += 1;
       }
     }
@@ -272,7 +272,6 @@ export function OutboundPageView({
   const canSubmit =
     Boolean(selectedEntry) &&
     !requestMissingSelection &&
-    kgRemainder === 0 &&
     reqQty > 0 &&
     allocation.shortfall === 0 &&
     allocation.lines.length > 0;
@@ -350,35 +349,37 @@ export function OutboundPageView({
 
   return (
     <div className="space-y-6">
-      {/* Rose / Crimson Hero Header Banner */}
-      <div className="bg-gradient-to-r from-rose-700 via-rose-600 to-orange-600 rounded-2xl p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-white/15 backdrop-blur-xs border border-white/20 flex items-center justify-center shrink-0">
-            <ArrowUpFromLine className="w-6 h-6 text-white" />
+      {/* Green & Yellow Hero Header Banner */}
+      <div className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-amber-600 rounded-2xl p-4 sm:p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 shadow-sm">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-yellow-400 text-emerald-950 flex items-center justify-center shrink-0 shadow-xs">
+            <ArrowUpFromLine className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Barang Keluar</h1>
-            <p className="text-sm text-rose-50/90 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Barang Keluar</h1>
+            <p className="text-xs sm:text-sm text-emerald-50/90 mt-1">
               Sistem otomatis memotong batch paling lama terlebih dahulu (First-In, First-Out) &amp; membuat daftar ambil pallet
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-6 lg:border-l lg:border-white/20 lg:pl-6 tabular-nums">
-          <div>
-            <p className="text-xs text-rose-100">Keluar Hari Ini</p>
-            <p className="text-xl font-bold font-mono mt-0.5">
-              -{formatNumber(todayOutboundStats.zak)}{' '}
-              <span className="text-xs font-sans font-medium text-rose-100">zak</span>
-            </p>
-            <p className="text-[11px] font-mono text-rose-100/90">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 lg:border-l lg:border-white/20 lg:pl-6 tabular-nums">
+          <div className="flex items-baseline sm:block justify-between gap-2">
+            <div>
+              <p className="text-xs text-emerald-100">Keluar Hari Ini</p>
+              <p className="text-xl font-bold font-mono text-yellow-300 mt-0.5">
+                -{formatNumber(todayOutboundStats.zak)}{' '}
+                <span className="text-xs font-sans font-medium text-emerald-100">zak</span>
+              </p>
+            </div>
+            <p className="text-[11px] font-mono text-emerald-100/90">
               {formatNumber(todayOutboundStats.kg)} kg · {todayOutboundStats.count} transaksi
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenMap}
-            className="px-3.5 py-2 text-xs font-semibold bg-white text-rose-800 hover:bg-rose-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center px-3.5 py-2.5 sm:py-2 min-h-[40px] sm:min-h-0 text-xs font-bold bg-yellow-400 text-emerald-950 hover:bg-yellow-300 rounded-xl sm:rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             Lihat Denah
           </button>
@@ -418,18 +419,18 @@ export function OutboundPageView({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Left: Outbound Form */}
           <form
             onSubmit={handleSubmit}
-            className="xl:col-span-6 bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs"
+            className="xl:col-span-6 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs"
           >
             <div className="pb-4 border-b border-slate-100">
               <h2 className="text-base font-bold text-slate-900">
                 Formulir Pengeluaran Barang FIFO
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Masukkan jumlah zak atau kg (kelipatan {KG_PER_ZAK} kg), sistem memilih lokasi terlama otomatis
+                Masukkan jumlah zak atau kg (bisa &lt; {KG_PER_ZAK} kg), sistem memilih lokasi terlama otomatis
               </p>
             </div>
 
@@ -461,7 +462,7 @@ export function OutboundPageView({
                 Pilih Bahan (SKU) *
               </span>
               <ProductSearchCombobox
-                accent="rose"
+                accent="emerald"
                 value={activeProductId}
                 onChange={(id) => {
                   setProductId(id);
@@ -499,7 +500,7 @@ export function OutboundPageView({
             <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                  <MapPin className="w-3.5 h-3.5 text-rose-600" />
+                  <MapPin className="w-3.5 h-3.5 text-emerald-700" />
                   <span>Pengambilan Lokasi</span>
                 </span>
                 <div className="inline-flex items-center p-0.5 bg-white border border-slate-200 rounded-lg text-xs self-start">
@@ -512,7 +513,7 @@ export function OutboundPageView({
                     }}
                     className={`px-3 py-1 rounded-md font-semibold transition-colors ${
                       pickMode === 'fifo'
-                        ? 'bg-rose-600 text-white shadow-xs'
+                        ? 'bg-emerald-700 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -521,10 +522,10 @@ export function OutboundPageView({
                   <button
                     type="button"
                     onClick={() => setPickMode('request')}
-                    className={`px-3 py-1 rounded-md font-semibold transition-colors ${
+                    className={`px-3 py-1 rounded-md font-bold transition-colors ${
                       pickMode === 'request'
-                        ? 'bg-amber-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-yellow-400 text-emerald-950 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 font-semibold'
                     }`}
                   >
                     Request Lokasi
@@ -607,33 +608,33 @@ export function OutboundPageView({
                 Satuan &amp; Jumlah Keluar ({inputUnitMode === 'zak' ? 'Zak' : 'Kg'}) *
               </span>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     if (inputUnitMode === 'kg' && reqQty > 0) setRawQty(String(reqQty));
                     setInputUnitMode('zak');
                   }}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all ${
+                  className={`flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 min-h-[52px] rounded-xl border text-left transition-all ${
                     inputUnitMode === 'zak'
-                      ? 'bg-rose-600 border-rose-700 text-white shadow-sm ring-2 ring-rose-200'
-                      : 'bg-rose-50/70 border-rose-200 text-rose-900 hover:bg-rose-100/80 hover:border-rose-300'
+                      ? 'bg-emerald-700 border-emerald-800 text-white shadow-sm ring-2 ring-emerald-200'
+                      : 'bg-emerald-50/70 border-emerald-200 text-emerald-900 hover:bg-emerald-100/80 hover:border-emerald-300'
                   }`}
                 >
                   <span
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 ${
                       inputUnitMode === 'zak'
                         ? 'bg-white/20 text-white'
-                        : 'bg-rose-100 text-rose-700'
+                        : 'bg-emerald-100 text-emerald-700'
                     }`}
                   >
-                    <Package className="w-4.5 h-4.5" />
+                    <Package className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold leading-tight">Input Zak</span>
                     <span
-                      className={`block text-[11px] font-mono tabular-nums mt-0.5 ${
-                        inputUnitMode === 'zak' ? 'text-rose-100' : 'text-rose-700/80'
+                      className={`block text-[11px] font-mono tabular-nums mt-0.5 truncate ${
+                        inputUnitMode === 'zak' ? 'text-emerald-100' : 'text-emerald-700/80'
                       }`}
                     >
                       1 zak = {KG_PER_ZAK} kg
@@ -648,112 +649,108 @@ export function OutboundPageView({
                       setRawQty(String(zakToKg(reqQty)));
                     setInputUnitMode('kg');
                   }}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all ${
+                  className={`flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 min-h-[52px] rounded-xl border text-left transition-all ${
                     inputUnitMode === 'kg'
-                      ? 'bg-blue-600 border-blue-700 text-white shadow-sm ring-2 ring-blue-200'
-                      : 'bg-blue-50/70 border-blue-200 text-blue-900 hover:bg-blue-100/80 hover:border-blue-300'
+                      ? 'bg-yellow-400 border-yellow-500 text-emerald-950 shadow-sm ring-2 ring-yellow-200'
+                      : 'bg-yellow-50/70 border-yellow-200 text-amber-950 hover:bg-yellow-100/80 hover:border-yellow-300'
                   }`}
                 >
                   <span
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 ${
                       inputUnitMode === 'kg'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-blue-100 text-blue-700'
+                        ? 'bg-emerald-950/10 text-emerald-950'
+                        : 'bg-yellow-100 text-amber-800'
                     }`}
                   >
-                    <Scale className="w-4.5 h-4.5" />
+                    <Scale className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-bold leading-tight">Input Kg</span>
-                    <span
-                      className={`block text-[11px] font-mono tabular-nums mt-0.5 ${
-                        inputUnitMode === 'kg' ? 'text-blue-100' : 'text-blue-700/80'
-                      }`}
-                    >
-                      Kelipatan {KG_PER_ZAK} kg
+                    <span className="min-w-0">
+                      <span className="block text-sm font-bold leading-tight">Input Kg</span>
+                      <span
+                        className={`block text-[11px] font-mono tabular-nums mt-0.5 truncate ${
+                          inputUnitMode === 'kg' ? 'text-emerald-950/80' : 'text-amber-800/80'
+                        }`}
+                      >
+                        Bebas (bisa &lt; {KG_PER_ZAK} kg)
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </div>
-
-              <div className="relative flex items-center">
-                <input
-                  type="number"
-                  required
-                  min={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
-                  max={
-                    inputUnitMode === 'zak'
-                      ? allocation.totalAvailable
-                      : zakToKg(allocation.totalAvailable)
-                  }
-                  step={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
-                  value={rawQty}
-                  onChange={(e) => setRawQty(e.target.value)}
-                  placeholder={`Maks. ${formatNumber(
-                    inputUnitMode === 'zak'
-                      ? allocation.totalAvailable
-                      : zakToKg(allocation.totalAvailable)
-                  )} ${inputUnitMode}`}
-                  className={`w-full pl-4 pr-36 py-3.5 text-lg font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white transition-all ${
-                    inputUnitMode === 'zak'
-                      ? 'bg-rose-50/35 border-rose-300 text-rose-950 placeholder:text-rose-700/40 focus:border-rose-600 focus:ring-2 focus:ring-rose-100'
-                      : 'bg-blue-50/35 border-blue-300 text-blue-950 placeholder:text-blue-700/40 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
-                  }`}
-                />
-                <div className="absolute right-2.5 flex items-center gap-2 pointer-events-none">
-                  {reqQty > 0 && kgRemainder === 0 && (
-                    <span className="text-xs font-mono font-medium text-slate-500 tabular-nums hidden sm:inline">
-                      ={' '}
-                      {inputUnitMode === 'zak'
-                        ? `${formatNumber(zakToKg(reqQty))} kg`
-                        : `${formatNumber(reqQty)} zak`}
-                    </span>
-                  )}
-                  <span
-                    className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold uppercase tracking-wide ${
-                      inputUnitMode === 'zak'
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-blue-600 text-white'
-                    }`}
-                  >
-                    {inputUnitMode === 'zak' ? 'ZAK' : 'KG'}
-                  </span>
+                  </button>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {[10, 25, 50, allocation.totalAvailable]
-                  .filter((v, i, arr) => v > 0 && v <= allocation.totalAvailable && arr.indexOf(v) === i)
-                  .map((presetZak) => (
-                    <button
-                      key={presetZak}
-                      type="button"
-                      onClick={() => setQuickZak(presetZak)}
-                      className={`px-3 py-1.5 text-xs font-mono font-medium rounded-lg transition-colors tabular-nums ${
-                        presetZak === allocation.totalAvailable
-                          ? 'bg-rose-100 hover:bg-rose-200 text-rose-900'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    required
+                    min={0.01}
+                    max={
+                      inputUnitMode === 'zak'
+                        ? allocation.totalAvailable
+                        : zakToKg(allocation.totalAvailable)
+                    }
+                    step="any"
+                    value={rawQty}
+                    onChange={(e) => setRawQty(e.target.value)}
+                    placeholder={`Maks. ${formatNumber(
+                      inputUnitMode === 'zak'
+                        ? allocation.totalAvailable
+                        : zakToKg(allocation.totalAvailable)
+                    )} ${inputUnitMode}`}
+                    className={`w-full pl-4 pr-20 sm:pr-36 py-3.5 text-lg font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white transition-all ${
+                      inputUnitMode === 'zak'
+                        ? 'bg-emerald-50/35 border-emerald-300 text-emerald-950 placeholder:text-emerald-700/40 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
+                        : 'bg-yellow-50/40 border-yellow-400 text-amber-950 placeholder:text-amber-700/40 focus:border-amber-600 focus:ring-2 focus:ring-yellow-100'
+                    }`}
+                  />
+                  <div className="absolute right-2.5 flex items-center gap-2 pointer-events-none">
+                    {reqQty > 0 && (
+                      <span className="text-xs font-mono font-medium text-slate-500 tabular-nums hidden sm:inline">
+                        ={' '}
+                        {inputUnitMode === 'zak'
+                          ? `${formatNumber(zakToKg(reqQty))} kg`
+                          : `${formatNumber(reqQty)} zak`}
+                      </span>
+                    )}
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold uppercase tracking-wide ${
+                        inputUnitMode === 'zak'
+                          ? 'bg-emerald-700 text-white'
+                          : 'bg-yellow-400 text-emerald-950'
                       }`}
                     >
-                      {presetZak === allocation.totalAvailable
-                        ? `Semua (${formatNumber(presetZak)} zak)`
-                        : `${presetZak} zak`}
-                    </button>
-                  ))}
-              </div>
+                      {inputUnitMode === 'zak' ? 'ZAK' : 'KG'}
+                    </span>
+                  </div>
+                </div>
 
-              {reqQty > 0 && kgRemainder === 0 && (
-                <p className="text-xs font-mono text-slate-600 tabular-nums">
-                  Konversi: <strong className="text-rose-700">{formatNumber(reqQty)} zak</strong> ={' '}
-                  <strong className="text-slate-900">{formatNumber(zakToKg(reqQty))} kg</strong>
-                </p>
-              )}
-              {kgRemainder !== 0 && (
-                <p className="text-xs text-red-700">
-                  Berat harus kelipatan {KG_PER_ZAK} kg (kelebihan {kgRemainder} kg).
-                </p>
-              )}
-            </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[10, 25, 50, allocation.totalAvailable]
+                    .filter((v, i, arr) => v > 0 && v <= allocation.totalAvailable && arr.indexOf(v) === i)
+                    .map((presetZak) => (
+                      <button
+                        key={presetZak}
+                        type="button"
+                        onClick={() => setQuickZak(presetZak)}
+                        className={`px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono font-medium rounded-lg transition-colors tabular-nums ${
+                          presetZak === allocation.totalAvailable
+                            ? 'bg-yellow-100 hover:bg-yellow-200 text-amber-950 font-semibold'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {presetZak === allocation.totalAvailable
+                          ? `Semua (${formatNumber(presetZak)} zak)`
+                          : `${presetZak} zak`}
+                      </button>
+                    ))}
+                </div>
+
+                {reqQty > 0 && (
+                  <p className="text-xs font-mono text-slate-600 tabular-nums">
+                    Konversi: <strong className="text-emerald-800">{formatNumber(reqQty)} zak</strong> ={' '}
+                    <strong className="text-slate-900">{formatNumber(zakToKg(reqQty))} kg</strong>
+                  </p>
+                )}
+              </div>
 
             {/* Kepemilikan Barang: Bukit, Alokasi, atau Tokoplas */}
             <div className="space-y-1.5">
@@ -765,10 +762,10 @@ export function OutboundPageView({
                   const active = goodsOwner === owner;
                   const activeCls =
                     owner === 'Bukit'
-                      ? 'bg-sky-600 border-sky-700 text-white shadow-xs ring-2 ring-sky-200'
+                      ? 'bg-emerald-700 border-emerald-800 text-white shadow-xs ring-2 ring-emerald-200'
                       : owner === 'Alokasi'
-                      ? 'bg-violet-600 border-violet-700 text-white shadow-xs ring-2 ring-violet-200'
-                      : 'bg-amber-600 border-amber-700 text-white shadow-xs ring-2 ring-amber-200';
+                      ? 'bg-amber-600 border-amber-700 text-white shadow-xs ring-2 ring-amber-200'
+                      : 'bg-yellow-400 border-yellow-500 text-emerald-950 shadow-xs ring-2 ring-yellow-200';
                   return (
                     <button
                       key={owner}
@@ -783,7 +780,11 @@ export function OutboundPageView({
                       <span className="block text-sm font-bold">{owner}</span>
                       <span
                         className={`block text-[10px] mt-0.5 ${
-                          active ? 'text-white/85' : 'text-slate-400'
+                          active
+                            ? owner === 'Tokoplas'
+                              ? 'text-emerald-950/80'
+                              : 'text-white/85'
+                            : 'text-slate-400'
                         }`}
                       >
                         Barang {owner}
@@ -805,7 +806,7 @@ export function OutboundPageView({
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Mis. PT Maju Jaya Bakery"
                   maxLength={LIMITS.SUPPLIER_MAX}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-rose-600"
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600"
                 />
               </label>
 
@@ -817,7 +818,7 @@ export function OutboundPageView({
                   onChange={(e) => setDoNumber(e.target.value)}
                   placeholder="Mis. DO-2026-0042"
                   maxLength={50}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-rose-600"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600"
                 />
               </label>
             </div>
@@ -825,7 +826,7 @@ export function OutboundPageView({
             {/* Data Angkutan, Sopir & No. Mobil */}
             <div className="space-y-3 p-4 rounded-xl bg-slate-50/80 border border-slate-200">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <Truck className="w-3.5 h-3.5 text-rose-600" />
+                <Truck className="w-3.5 h-3.5 text-emerald-700" />
                 <span>Informasi Pengiriman / Kendaraan</span>
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -837,7 +838,7 @@ export function OutboundPageView({
                     onChange={(e) => setTransporterName(e.target.value)}
                     placeholder="Mis. Sinar Logistik"
                     maxLength={50}
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-600"
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -848,7 +849,7 @@ export function OutboundPageView({
                     onChange={(e) => setDriverName(e.target.value)}
                     placeholder="Mis. Budi Santoso"
                     maxLength={50}
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-600"
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -859,17 +860,17 @@ export function OutboundPageView({
                     onChange={(e) => setVehicleNo(e.target.value.toUpperCase())}
                     placeholder="Mis. B 9123 KXA"
                     maxLength={25}
-                    className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-rose-600"
+                    className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
                   />
                 </label>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-4 border-t border-slate-100">
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] text-sm font-medium text-slate-600 hover:text-slate-900 border border-slate-200 sm:border-transparent hover:bg-slate-100 rounded-xl transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Reset</span>
@@ -877,7 +878,7 @@ export function OutboundPageView({
               <button
                 type="submit"
                 disabled={!canSubmit || saving}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-700 transition-colors shadow-xs disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[44px] text-sm font-bold bg-yellow-400 text-emerald-950 rounded-xl hover:bg-yellow-300 transition-colors shadow-xs disabled:opacity-50"
               >
                 <ArrowUpFromLine className="w-4 h-4" />
                 <span>
@@ -897,8 +898,8 @@ export function OutboundPageView({
               <div
                 className={`px-5 py-4 border-b flex items-center justify-between gap-2 ${
                   pickMode === 'request' && validRequestedRacks.length > 0
-                    ? 'bg-amber-50/80 border-amber-200'
-                    : 'bg-rose-50/70 border-rose-100'
+                    ? 'bg-yellow-50/90 border-yellow-200'
+                    : 'bg-emerald-50/70 border-emerald-100'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -906,14 +907,14 @@ export function OutboundPageView({
                     className={`w-4 h-4 ${
                       pickMode === 'request' && validRequestedRacks.length > 0
                         ? 'text-amber-700'
-                        : 'text-rose-700'
+                        : 'text-emerald-700'
                     }`}
                   />
                   <h3
                     className={`text-sm font-bold ${
                       pickMode === 'request' && validRequestedRacks.length > 0
                         ? 'text-amber-950'
-                        : 'text-rose-950'
+                        : 'text-emerald-950'
                     }`}
                   >
                     {pickMode === 'request' && validRequestedRacks.length > 0
@@ -921,7 +922,7 @@ export function OutboundPageView({
                       : 'Daftar Ambil Pallet (Urutan FIFO)'}
                   </h3>
                 </div>
-                <span className="font-mono text-xs font-semibold text-rose-800 tabular-nums">
+                <span className="font-mono text-xs font-semibold text-emerald-800 tabular-nums">
                   Stok: {formatNumber(allocation.totalAvailable)} zak
                 </span>
               </div>
@@ -1106,60 +1107,46 @@ export function OutboundPageView({
 
       {/* Recent Outbound History */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900">
             Riwayat Barang Keluar Terbaru ({recentOutbound.length})
           </h2>
-          <span className="text-xs text-slate-500">Terekam otomatis dengan urutan FIFO</span>
+          <span className="text-xs text-slate-500 hidden sm:inline">Terekam otomatis dengan urutan FIFO</span>
         </div>
         {recentOutbound.length === 0 ? (
           <p className="py-10 text-center text-sm text-slate-500">
             Belum ada transaksi barang keluar yang tercatat.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-2.5 px-5">Waktu &amp; Pemilik</th>
-                  <th className="py-2.5 px-5">Bahan &amp; Lot</th>
-                  <th className="py-2.5 px-5">Lokasi Ambil</th>
-                  <th className="py-2.5 px-5 text-right">Jumlah Keluar</th>
-                  <th className="py-2.5 px-5">Nama Customer</th>
-                  <th className="py-2.5 px-5">No. DO &amp; Pengiriman</th>
-                  {onEditTransaction && <th className="py-2.5 px-5 text-right">Aksi</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {recentOutbound.map((m) => (
-                  <tr key={m.id} className="hover:bg-rose-50/30 transition-colors">
-                    <td className="py-2.5 px-5 whitespace-nowrap">
-                      <p className="text-xs font-medium text-slate-800 tabular-nums">
-                        {formatDateTime(m.occurredAtMs)}
-                      </p>
-                      {m.goodsOwner && (
-                        <span
-                          className={`mt-1 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                            m.goodsOwner === 'Bukit'
-                              ? 'bg-sky-50 text-sky-800 border border-sky-200'
-                              : m.goodsOwner === 'Alokasi'
-                              ? 'bg-violet-50 text-violet-800 border border-violet-200'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200'
-                          }`}
-                        >
-                          {m.goodsOwner}
+          <>
+            {/* Mobile Cards (< md) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {recentOutbound.map((m) => (
+                <div key={m.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-900">
+                          {m.rackCode}
                         </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="font-medium text-slate-900">{m.productName}</p>
-                        {gradeByProductId.get(m.productId) && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                            {gradeByProductId.get(m.productId)}
+                        {m.goodsOwner && (
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                              m.goodsOwner === 'Bukit'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : m.goodsOwner === 'Alokasi'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-yellow-50 text-amber-900 border border-yellow-300'
+                            }`}
+                          >
+                            {m.goodsOwner}
                           </span>
                         )}
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          {formatDateTime(m.occurredAtMs)}
+                        </span>
                       </div>
+                      <p className="font-semibold text-sm text-slate-900 mt-1">{m.productName}</p>
                       <button
                         type="button"
                         onClick={() => onTrackBatch(m.batchCode)}
@@ -1167,51 +1154,131 @@ export function OutboundPageView({
                       >
                         {m.batchCode}
                       </button>
-                    </td>
-                    <td className="py-2.5 px-5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
-                      {m.rackCode}
-                      <span className="font-sans font-normal text-slate-400 ml-1.5">
-                        {getWarehouseDisplayName(m.warehouse)}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                      <span className="font-bold text-rose-700">
-                        -{formatNumber(m.quantity)} zak
-                      </span>
-                      <span className="block text-[11px] text-slate-400">
+                    </div>
+                    <div className="text-right font-mono text-xs tabular-nums shrink-0">
+                      <p className="font-bold text-rose-700">-{formatNumber(m.quantity)} zak</p>
+                      <p className="text-[11px] text-slate-400">
                         {formatNumber(zakToKg(m.quantity))} kg
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-5 text-xs text-slate-700 font-medium truncate max-w-[160px]">
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500 pt-1">
+                    <span className="truncate">
                       {m.counterparty || '—'}
-                    </td>
-                    <td
-                      className="py-2.5 px-5 text-xs text-slate-500 truncate max-w-[260px]"
-                      title={m.notes || ''}
-                    >
-                      {m.notes || '—'}
-                    </td>
-                    {onEditTransaction && (
-                      <td className="py-2.5 px-5 text-right whitespace-nowrap">
-                        {!m.referenceNo.startsWith('OPN-') ? (
-                          <button
-                            type="button"
-                            onClick={() => onEditTransaction(m)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                      {m.notes ? ` · ${m.notes}` : ''}
+                    </span>
+                    {onEditTransaction && !m.referenceNo.startsWith('OPN-') && (
+                      <button
+                        type="button"
+                        onClick={() => onEditTransaction(m)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg shrink-0"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                    <th className="py-2.5 px-5">Waktu &amp; Pemilik</th>
+                    <th className="py-2.5 px-5">Bahan &amp; Lot</th>
+                    <th className="py-2.5 px-5">Lokasi Ambil</th>
+                    <th className="py-2.5 px-5 text-right">Jumlah Keluar</th>
+                    <th className="py-2.5 px-5">Nama Customer</th>
+                    <th className="py-2.5 px-5">No. DO &amp; Pengiriman</th>
+                    {onEditTransaction && <th className="py-2.5 px-5 text-right">Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {recentOutbound.map((m) => (
+                    <tr key={m.id} className="hover:bg-rose-50/30 transition-colors">
+                      <td className="py-2.5 px-5 whitespace-nowrap">
+                        <p className="text-xs font-medium text-slate-800 tabular-nums">
+                          {formatDateTime(m.occurredAtMs)}
+                        </p>
+                        {m.goodsOwner && (
+                          <span
+                            className={`mt-1 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                              m.goodsOwner === 'Bukit'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : m.goodsOwner === 'Alokasi'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-yellow-50 text-amber-900 border border-yellow-300'
+                            }`}
                           >
-                            <Pencil className="w-3 h-3" />
-                            <span>Edit</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">Opname</span>
+                            {m.goodsOwner}
+                          </span>
                         )}
                       </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      <td className="py-2.5 px-5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-medium text-slate-900">{m.productName}</p>
+                          {gradeByProductId.get(m.productId) && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                              {gradeByProductId.get(m.productId)}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onTrackBatch(m.batchCode)}
+                          className="text-xs font-mono text-rose-700 hover:underline"
+                        >
+                          {m.batchCode}
+                        </button>
+                      </td>
+                      <td className="py-2.5 px-5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                        {m.rackCode}
+                        <span className="font-sans font-normal text-slate-400 ml-1.5">
+                          {getWarehouseDisplayName(m.warehouse)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                        <span className="font-bold text-rose-700">
+                          -{formatNumber(m.quantity)} zak
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          {formatNumber(zakToKg(m.quantity))} kg
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-5 text-xs text-slate-700 font-medium truncate max-w-[160px]">
+                        {m.counterparty || '—'}
+                      </td>
+                      <td
+                        className="py-2.5 px-5 text-xs text-slate-500 truncate max-w-[260px]"
+                        title={m.notes || ''}
+                      >
+                        {m.notes || '—'}
+                      </td>
+                      {onEditTransaction && (
+                        <td className="py-2.5 px-5 text-right whitespace-nowrap">
+                          {!m.referenceNo.startsWith('OPN-') ? (
+                            <button
+                              type="button"
+                              onClick={() => onEditTransaction(m)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Opname</span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

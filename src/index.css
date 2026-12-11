@@ -9,8 +9,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #f1f5f9;
-    color: #0f172a;
+    background-color: #f4f7f2;
+    color: #0f2419;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -31,6 +31,15 @@
   }
 
   button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button,
   [role="button"] {
     cursor: pointer;
   }
@@ -38,10 +47,22 @@
   button:disabled {
     cursor: not-allowed;
   }
+
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
 .wms-map-theme {

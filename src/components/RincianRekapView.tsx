@@ -99,28 +99,28 @@ const OWNER_STYLES: Record<
 > = {
   Bukit: {
     title: 'Barang Punya Bukit',
-    badge: 'bg-sky-100 text-sky-900 border-sky-200',
-    headerBg: 'bg-sky-50/90 border-sky-200',
-    border: 'border-sky-200',
-    cardBg: 'bg-sky-50/80 border-sky-200',
-    cardText: 'text-sky-900',
-    accentText: 'text-sky-700',
+    badge: 'bg-emerald-100 text-emerald-900 border-emerald-200',
+    headerBg: 'bg-emerald-50/90 border-emerald-200',
+    border: 'border-emerald-200',
+    cardBg: 'bg-emerald-50/80 border-emerald-200',
+    cardText: 'text-emerald-950',
+    accentText: 'text-emerald-700',
   },
   Alokasi: {
     title: 'Barang Punya Alokasi',
-    badge: 'bg-violet-100 text-violet-900 border-violet-200',
-    headerBg: 'bg-violet-50/90 border-violet-200',
-    border: 'border-violet-200',
-    cardBg: 'bg-violet-50/80 border-violet-200',
-    cardText: 'text-violet-900',
-    accentText: 'text-violet-700',
+    badge: 'bg-lime-100 text-lime-950 border-lime-300',
+    headerBg: 'bg-lime-50/90 border-lime-200',
+    border: 'border-lime-200',
+    cardBg: 'bg-lime-50/80 border-lime-200',
+    cardText: 'text-lime-950',
+    accentText: 'text-lime-800',
   },
   Tokoplas: {
     title: 'Barang Punya Tokoplas',
-    badge: 'bg-amber-100 text-amber-950 border-amber-200',
-    headerBg: 'bg-amber-50/90 border-amber-200',
-    border: 'border-amber-200',
-    cardBg: 'bg-amber-50/80 border-amber-200',
+    badge: 'bg-yellow-100 text-amber-950 border-yellow-300',
+    headerBg: 'bg-yellow-50/90 border-yellow-200',
+    border: 'border-yellow-200',
+    cardBg: 'bg-yellow-50/80 border-yellow-200',
     cardText: 'text-amber-950',
     accentText: 'text-amber-800',
   },
@@ -442,7 +442,7 @@ export function RincianRekapView({
         }`}
       >
         <div
-          className={`px-6 py-4 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+          className={`px-4 sm:px-6 py-4 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
             style ? style.headerBg : 'bg-slate-50 border-slate-200'
           }`}
         >
@@ -462,7 +462,7 @@ export function RincianRekapView({
           </div>
 
           {ownerLabel && (
-            <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
               <span className="text-emerald-700 font-semibold">
                 Masuk: {formatNumber(masukSum)} zak
               </span>
@@ -484,11 +484,151 @@ export function RincianRekapView({
             Belum ada transaksi {ownerLabel ? `milik ${ownerLabel} ` : ''}pada periode yang dipilih.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-600">
-                  <th className="py-3 px-4 whitespace-nowrap">Transaksi Sage</th>
+          <>
+            {/* Mobile Billing Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {rows.map((row) => {
+                const v = getRowValues(row);
+                const computedDur = v.durationText || computeDuration(v.startTime, v.endTime);
+                const isSaving = Boolean(savingKeys[row.recapKey]);
+                const isSaved = Boolean(savedKeys[row.recapKey]);
+
+                return (
+                  <div key={row.recapKey} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                          <span className="font-bold text-slate-900">
+                            {row.sageTransactionNo || '—'}
+                          </span>
+                          <span className="text-slate-400">· {formatDateOnly(row.occurredAtMs)}</span>
+                          {row.doNumber && (
+                            <span className="text-emerald-700 font-semibold">
+                              DO: {row.doNumber}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-semibold text-slate-900 mt-1">{row.productName}</p>
+                        <p className="text-[11px] font-mono text-slate-400">{row.sku}</p>
+                      </div>
+
+                      <div className="text-right shrink-0 font-mono text-xs font-bold tabular-nums">
+                        {row.masukZak > 0 && (
+                          <p className="text-emerald-700">+{formatNumber(row.masukZak)} zak</p>
+                        )}
+                        {row.keluarZak > 0 && (
+                          <p className="text-rose-700">-{formatNumber(row.keluarZak)} zak</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-medium text-slate-500 block">Jam Mulai</span>
+                        <input
+                          type="time"
+                          value={v.startTime}
+                          onChange={(e) => updateRowField(row, 'startTime', e.target.value)}
+                          onBlur={() => void persistRow(row, getRowValues(row))}
+                          aria-label={`Jam Mulai ${row.referenceNo}`}
+                          className="w-full px-2 py-1.5 min-h-[38px] text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-medium text-slate-500 block">Jam Selesai</span>
+                        <input
+                          type="time"
+                          value={v.endTime}
+                          onChange={(e) => updateRowField(row, 'endTime', e.target.value)}
+                          onBlur={() => void persistRow(row, getRowValues(row))}
+                          aria-label={`Jam Selesai ${row.referenceNo}`}
+                          className="w-full px-2 py-1.5 min-h-[38px] text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[10px] font-medium text-slate-500 block">Lama Waktu</span>
+                        <input
+                          type="text"
+                          value={computedDur}
+                          onChange={(e) => updateRowField(row, 'durationText', e.target.value)}
+                          onBlur={() => void persistRow(row, getRowValues(row))}
+                          placeholder="Otomatis"
+                          maxLength={LIMITS.DURATION_MAX}
+                          aria-label={`Lama Waktu ${row.referenceNo}`}
+                          className="w-full px-2 py-1.5 min-h-[38px] text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex-1 min-w-[160px] flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={v.kerani}
+                          onChange={(e) => updateRowField(row, 'kerani', e.target.value)}
+                          onBlur={() => void persistRow(row, getRowValues(row))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          placeholder="Nama Kerani..."
+                          maxLength={LIMITS.KERANI_MAX}
+                          aria-label={`Kerani ${row.referenceNo}`}
+                          className="w-full px-3 py-2 min-h-[38px] text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
+                        />
+                        {isSaving && (
+                          <Loader2 className="w-3.5 h-3.5 text-emerald-600 animate-spin shrink-0" />
+                        )}
+                        {!isSaving && isSaved && (
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        )}
+                      </div>
+
+                      {!ownerLabel && (
+                        <select
+                          value={v.goodsOwnerOverride}
+                          onChange={(e) =>
+                            updateRowField(
+                              row,
+                              'goodsOwnerOverride',
+                              e.target.value as '' | GoodsOwner,
+                              true
+                            )
+                          }
+                          className="px-2.5 py-2 min-h-[38px] text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                        >
+                          <option value="">Pilih Pemilik...</option>
+                          {OUTBOUND_GOODS_OWNERS.map((ow) => (
+                            <option key={ow} value={ow}>
+                              {ow}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {ownerLabel && (
+                <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-600">
+                    Total Tagihan ({formatNumber(totalZakSum)} zak)
+                  </span>
+                  <span className={`font-mono text-base font-bold ${style?.accentText}`}>
+                    {formatRupiah(billingAmount)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Desktop Billing Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold text-slate-600">
+                    <th className="py-3 px-4 whitespace-nowrap">Transaksi Sage</th>
                   <th className="py-3 px-4 whitespace-nowrap">No. DO</th>
                   <th className="py-3 px-4 min-w-[190px]">Nama Barang</th>
                   <th className="py-3 px-4 text-right whitespace-nowrap">Jumlah Masuk (Zak)</th>
@@ -550,7 +690,7 @@ export function RincianRekapView({
                           onChange={(e) => updateRowField(row, 'startTime', e.target.value)}
                           onBlur={() => void persistRow(row, getRowValues(row))}
                           aria-label={`Jam Mulai ${row.referenceNo}`}
-                          className="px-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                          className="px-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
                         />
                       </td>
 
@@ -561,7 +701,7 @@ export function RincianRekapView({
                           onChange={(e) => updateRowField(row, 'endTime', e.target.value)}
                           onBlur={() => void persistRow(row, getRowValues(row))}
                           aria-label={`Jam Selesai ${row.referenceNo}`}
-                          className="px-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                          className="px-2 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
                         />
                       </td>
 
@@ -574,7 +714,7 @@ export function RincianRekapView({
                           placeholder="Otomatis / isi"
                           maxLength={LIMITS.DURATION_MAX}
                           aria-label={`Lama Waktu ${row.referenceNo}`}
-                          className="w-28 px-2.5 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                          className="w-28 px-2.5 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
                         />
                       </td>
 
@@ -593,10 +733,10 @@ export function RincianRekapView({
                             placeholder="Nama Kerani..."
                             maxLength={LIMITS.KERANI_MAX}
                             aria-label={`Kerani ${row.referenceNo}`}
-                            className="w-full min-w-[120px] px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                            className="w-full min-w-[120px] px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
                           />
                           {isSaving && (
-                            <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" />
+                            <Loader2 className="w-3.5 h-3.5 text-emerald-600 animate-spin shrink-0" />
                           )}
                           {!isSaving && isSaved && (
                             <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -616,7 +756,7 @@ export function RincianRekapView({
                                 true
                               )
                             }
-                            className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600"
+                            className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
                           >
                             <option value="">Pilih Pemilik...</option>
                             {OUTBOUND_GOODS_OWNERS.map((ow) => (
@@ -655,8 +795,9 @@ export function RincianRekapView({
                   </tr>
                 </tfoot>
               )}
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </section>
     );
@@ -664,25 +805,25 @@ export function RincianRekapView({
 
   return (
     <div className="space-y-6">
-      {/* Blue / Cyan Billing Recap Hero Header */}
-      <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-cyan-600 rounded-2xl p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-white/15 backdrop-blur-xs border border-white/20 flex items-center justify-center shrink-0">
-            <ReceiptText className="w-6 h-6 text-white" />
+      {/* Green & Yellow Billing Recap Hero Header */}
+      <div className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-emerald-700 rounded-2xl p-4 sm:p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 shadow-sm">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-yellow-400 text-emerald-950 flex items-center justify-center shrink-0 shadow-xs">
+            <ReceiptText className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Rincian Rekap Tagihan</h1>
-            <p className="text-sm text-blue-50/90 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Rincian Rekap Tagihan</h1>
+            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
               Rekapitulasi transaksi masuk &amp; keluar dipisah per kepemilikan (Bukit, Alokasi, Tokoplas) · Tarif Rp {BILLING_RATE_PER_ZAK}/zak
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0 no-print">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 no-print">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg transition-colors whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Cetak Tagihan</span>
@@ -691,7 +832,7 @@ export function RincianRekapView({
             type="button"
             onClick={handleExportCsv}
             disabled={groupedRows.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white text-blue-800 hover:bg-blue-50 rounded-lg transition-colors whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-bold bg-yellow-400 text-emerald-950 hover:bg-yellow-300 rounded-lg transition-colors whitespace-nowrap disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Unduh CSV</span>
@@ -723,17 +864,17 @@ export function RincianRekapView({
           );
         })}
 
-        <div className="p-4 rounded-2xl bg-slate-900 text-white shadow-xs">
+        <div className="p-4 rounded-2xl bg-emerald-950 border border-emerald-800 text-white shadow-xs">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-300">Total Semua Tagihan</p>
-            <span className="text-[11px] font-mono text-cyan-300">
+            <p className="text-xs font-semibold text-emerald-200">Total Semua Tagihan</p>
+            <span className="text-[11px] font-mono text-yellow-300 font-semibold">
               {formatNumber(sectionsData.grandTotalZak)} zak
             </span>
           </div>
           <p className="mt-1.5 text-xl font-bold font-mono text-white">
             {formatRupiah(sectionsData.grandBilling)}
           </p>
-          <p className="mt-1 text-[11px] font-mono text-slate-400">
+          <p className="mt-1 text-[11px] font-mono text-emerald-200/80">
             Masuk {formatNumber(sectionsData.grandMasuk)} + Keluar{' '}
             {formatNumber(sectionsData.grandKeluar)} × Rp {BILLING_RATE_PER_ZAK}
           </p>
@@ -743,7 +884,7 @@ export function RincianRekapView({
       {/* Filters Toolbar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs no-print">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg max-w-full overflow-x-auto">
             {(
               [
                 ['today', 'Hari Ini'],
@@ -769,7 +910,7 @@ export function RincianRekapView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg max-w-full overflow-x-auto">
               {(['ALL', ...OUTBOUND_GOODS_OWNERS] as const).map((ow) => (
                 <button
                   key={ow}
@@ -777,7 +918,7 @@ export function RincianRekapView({
                   onClick={() => setOwnerFilter(ow)}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
                     ownerFilter === ow
-                      ? 'bg-blue-700 text-white shadow-xs'
+                      ? 'bg-emerald-700 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -786,14 +927,14 @@ export function RincianRekapView({
               ))}
             </div>
 
-            <div className="relative min-w-[220px]">
+            <div className="relative w-full sm:w-auto sm:min-w-[220px]">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari Sage, No DO, Barang, Kerani..."
-                className="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                className="w-full pl-8 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
               />
               {search && (
                 <button

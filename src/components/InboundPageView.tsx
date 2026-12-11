@@ -12,18 +12,21 @@ import {
   Scale,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { recordInbound, recordInboundWithNewProduct } from '../services/wmsService';
 import {
   INBOUND_GOODS_OWNERS,
   KG_PER_ZAK,
   LIMITS,
+  SKU_PATTERN,
   WAREHOUSE_DEFINITIONS,
   WAREHOUSE_MAP,
   getPalletCapacity,
   getPalletType,
   getWarehouseDisplayName,
   getWarehouseFromRack,
+  kgToZak,
+  normalizeQty,
   resolveLocationCapacities,
   sanitizeCode,
   zakToKg,
@@ -65,6 +68,38 @@ function parseLotTokens(raw: string): string[] {
     .split(/[\n,;]+/)
     .map((part) => sanitizeCode(part, LIMITS.BATCH_CODE_MAX))
     .filter((code) => code.length >= 2);
+}
+
+function sanitizeDecimalInput(raw: string): string {
+  const normalized = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+  const dotIdx = normalized.indexOf('.');
+  if (dotIdx === -1) return normalized;
+  const intPart = normalized.slice(0, dotIdx);
+  const decPart = normalized.slice(dotIdx + 1).replace(/\./g, '').slice(0, 4);
+  return `${intPart || '0'}.${decPart}`;
+}
+
+function parseDecimalInput(raw: string): number {
+  const normalized = raw.replace(/,/g, '.').trim();
+  if (!normalized) return 0;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatSaveError(err: unknown): string {
+  if (!(err instanceof Error)) return 'Gagal mencatat barang masuk.';
+  try {
+    const parsed = JSON.parse(err.message) as { error?: string };
+    if (parsed && typeof parsed.error === 'string') {
+      if (parsed.error.toLowerCase().includes('permission')) {
+        return 'Data ditolak aturan penyimpanan. Periksa kembali Kode SKU, No. Lot (min. 2 karakter), Tanggal, dan Lokasi.';
+      }
+      return `Gagal menyimpan ke server: ${parsed.error}`;
+    }
+  } catch {
+    // plain error message
+  }
+  return err.message || 'Gagal mencatat barang masuk.';
 }
 
 export function InboundPageView({
@@ -119,7 +154,20 @@ export function InboundPageView({
   const [extraNotes, setExtraNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<
+    'product' | 'sku' | 'name' | 'date' | 'qty' | 'lot' | 'rack' | null
+  >(null);
   const [lastSaved, setLastSaved] = useState(false);
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const skuInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const qtyInputRef = useRef<HTMLInputElement>(null);
+  const lotInputRef = useRef<HTMLInputElement>(null);
+  const historyDesktopScrollRef = useRef<HTMLDivElement>(null);
+  const historyMobileScrollRef = useRef<HTMLDivElement>(null);
+  const didAutoSelectModeRef = useRef(products.length > 0);
 
   // Map pemasok dari Master SKU (prioritas utama) & riwayat batch/transaksi (fallback)
   const { historySupplierByProductId, supplierByName, knownSuppliers } = useMemo(() => {
@@ -204,14 +252,17 @@ export function InboundPageView({
   }, [defaultProductId]);
 
   useEffect(() => {
-    if (products.length > 0 && !productId) {
+    if (products.length > 0 && (!productId || !products.some((p) => p.id === productId))) {
       const first = products[0];
       setProductId(first.id);
       setPalletType(getPalletType(first.palletType));
       setLotCodes([]);
-      setMode('existing');
+      if (!didAutoSelectModeRef.current && !newSku.trim() && !newName.trim()) {
+        setMode('existing');
+      }
+      didAutoSelectModeRef.current = true;
     }
-  }, [products, productId]);
+  }, [products, productId, newSku, newName]);
 
   useEffect(() => {
     if (mode !== 'existing' || supplierTouched) return;
@@ -252,15 +303,12 @@ export function InboundPageView({
   const palletCap =
     palletType === 'palletan' ? resolvedRackCaps.palletanZak : resolvedRackCaps.curahZak;
   const currentSlot = slotMap.get(rackCode) ?? getSlotStatus([], selectedRackCapDoc);
-  const numericRaw = Number(rawQty) || 0;
-  const kgRemainder = inputUnitMode === 'kg' && numericRaw > 0 ? numericRaw % KG_PER_ZAK : 0;
+  const numericRaw = parseDecimalInput(rawQty);
   const qtyInZak =
-    inputUnitMode === 'zak'
-      ? Math.max(0, Math.round(numericRaw))
-      : Math.max(0, Math.floor(numericRaw / KG_PER_ZAK));
+    inputUnitMode === 'zak' ? normalizeQty(numericRaw) : kgToZak(numericRaw);
 
   const effectiveCap = palletCap;
-  const projectedZak = currentSlot.totalZak + qtyInZak;
+  const projectedZak = normalizeQty(currentSlot.totalZak + qtyInZak);
   const projectedPct = Math.min(100, Math.round((projectedZak / effectiveCap) * 100));
   const projectedStatus: 'empty' | 'partial' | 'full' =
     projectedZak === 0 ? 'empty' : projectedZak >= effectiveCap ? 'full' : 'partial';
@@ -272,7 +320,12 @@ export function InboundPageView({
   }, [lotCodes, lotInput]);
 
   const recentInbound = useMemo(
-    () => movements.filter((m) => m.type === 'IN').slice(0, 12),
+    () =>
+      movements
+        .filter((m) => m.type === 'IN')
+        .slice()
+        .sort((a, b) => b.occurredAtMs - a.occurredAtMs)
+        .slice(0, 100),
     [movements]
   );
 
@@ -292,7 +345,7 @@ export function InboundPageView({
     let count = 0;
     for (const m of movements) {
       if (m.type === 'IN' && m.occurredAtMs >= start) {
-        zak += m.quantity;
+        zak = normalizeQty(zak + m.quantity);
         count += 1;
       }
     }
@@ -349,8 +402,8 @@ export function InboundPageView({
 
   const handleLotKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
+      e.preventDefault();
       if (lotInput.trim()) {
-        e.preventDefault();
         commitLotInput();
       }
     } else if (e.key === 'Backspace' && !lotInput && lotCodes.length > 0) {
@@ -369,6 +422,7 @@ export function InboundPageView({
     setPoOrSjNumber('');
     setExtraNotes('');
     setError(null);
+    setInvalidField(null);
     setSupplierTouched(false);
     setLotCodes([]);
     if (mode === 'existing') {
@@ -381,17 +435,84 @@ export function InboundPageView({
     }
   };
 
+  const failValidation = (
+    msg: string,
+    field: typeof invalidField,
+    focusEl?: HTMLElement | null
+  ) => {
+    setError(msg);
+    setInvalidField(field);
+    if (focusEl && typeof focusEl.focus === 'function') {
+      focusEl.focus({ preventScroll: false });
+      focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setError(null);
+    setInvalidField(null);
     setLastSaved(false);
 
-    if (inputUnitMode === 'kg' && kgRemainder !== 0) {
-      setError(`Berat harus kelipatan ${KG_PER_ZAK} kg (1 zak = ${KG_PER_ZAK} kg).`);
+    if (mode === 'new') {
+      const cleanedSku = sanitizeCode(newSku, LIMITS.SKU_MAX);
+      if (cleanedSku.length < 2 || !SKU_PATTERN.test(cleanedSku)) {
+        failValidation(
+          'Kode SKU baru wajib diisi (minimal 2 karakter huruf/angka/-/_).',
+          'sku',
+          skuInputRef.current
+        );
+        return;
+      }
+      if (newName.trim().length < 2) {
+        failValidation(
+          'Nama bahan baru wajib diisi (minimal 2 karakter).',
+          'name',
+          nameInputRef.current
+        );
+        return;
+      }
+      if (existingSkus.includes(cleanedSku)) {
+        failValidation(
+          `Kode SKU "${cleanedSku}" sudah terdaftar. Pilih di tab "Barang Terdaftar".`,
+          'sku',
+          skuInputRef.current
+        );
+        return;
+      }
+    } else if (!selectedProduct) {
+      failValidation(
+        'Pilih bahan terlebih dahulu dari daftar SKU atau daftarkan lewat "+ SKU Baru".',
+        'product'
+      );
       return;
     }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedDate)) {
+      failValidation('Tanggal Terima wajib diisi dengan format yang valid.', 'date', dateInputRef.current);
+      return;
+    }
+    const [y, m, d] = receivedDate.split('-').map(Number);
+    const parsedDateCheck = new Date(y, m - 1, d, 9, 0, 0).getTime();
+    if (!Number.isFinite(parsedDateCheck) || parsedDateCheck <= 0) {
+      failValidation('Tanggal Terima tidak valid.', 'date', dateInputRef.current);
+      return;
+    }
+
+    if (!getWarehouseFromRack(rackCode)) {
+      failValidation('Pilih lokasi pallet tujuan terlebih dahulu.', 'rack');
+      return;
+    }
+
     if (!Number.isFinite(qtyInZak) || qtyInZak <= 0) {
-      setError('Masukkan total jumlah barang masuk yang valid (> 0 zak).');
+      failValidation(
+        `Masukkan total jumlah barang masuk yang valid (> 0 ${inputUnitMode === 'zak' ? 'zak' : 'kg'}).`,
+        'qty',
+        qtyInputRef.current
+      );
       return;
     }
 
@@ -402,7 +523,11 @@ export function InboundPageView({
     }
 
     if (mergedLots.length === 0) {
-      setError('Masukkan minimal 1 No. Lot (minimal 2 karakter: huruf/angka/-/_).');
+      const lotMsg =
+        lotInput.trim().length > 0
+          ? 'No. Lot minimal 2 karakter (huruf, angka, tanda - atau _).'
+          : 'Masukkan minimal 1 No. Lot pada kolom Lot sebelum menyimpan.';
+      failValidation(lotMsg, 'lot', lotInputRef.current);
       return;
     }
 
@@ -422,23 +547,17 @@ export function InboundPageView({
       .slice(0, LIMITS.NOTES_MAX);
 
     const now = new Date();
-    const [y, m, d] = receivedDate.split('-').map(Number);
     const isToday = receivedDate === toIsoDateInput(now);
-    const receivedAtMs = isToday ? now.getTime() : new Date(y, m - 1, d, 9, 0, 0).getTime();
+    const receivedAtMs = isToday ? now.getTime() : parsedDateCheck;
 
     setSaving(true);
     try {
       if (mode === 'new') {
-        const normalized = newSku.trim().toUpperCase();
-        if (existingSkus.includes(normalized)) {
-          setError(`Kode SKU "${normalized}" sudah terdaftar. Pilih di tab "Barang Terdaftar".`);
-          setSaving(false);
-          return;
-        }
+        const cleanedSku = sanitizeCode(newSku, LIMITS.SKU_MAX);
         await recordInboundWithNewProduct({
           ownerId,
           operatorName,
-          sku: newSku,
+          sku: cleanedSku,
           name: newName,
           grade: newGrade,
           category: 'Bahan Baku',
@@ -474,15 +593,10 @@ export function InboundPageView({
         setLotCodes([]);
         setLotInput('');
       } else {
-        if (!selectedProduct) {
-          setError('Pilih bahan terlebih dahulu.');
-          setSaving(false);
-          return;
-        }
         await recordInbound({
           ownerId,
           operatorName,
-          product: selectedProduct,
+          product: selectedProduct!,
           palletType,
           rackCode,
           quantity: qtyInZak,
@@ -509,7 +623,7 @@ export function InboundPageView({
         setLotInput('');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mencatat barang masuk.');
+      setError(formatSaveError(err));
     } finally {
       setSaving(false);
     }
@@ -517,37 +631,39 @@ export function InboundPageView({
 
   return (
     <div className="space-y-6">
-      {/* Emerald Hero Header Banner */}
-      <div className="bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 rounded-2xl p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-white/15 backdrop-blur-xs border border-white/20 flex items-center justify-center shrink-0">
-            <ArrowDownToLine className="w-6 h-6 text-white" />
+      {/* Green & Yellow Hero Header Banner */}
+      <div className="bg-gradient-to-r from-emerald-950 via-emerald-800 to-emerald-600 rounded-2xl p-4 sm:p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 shadow-sm">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-yellow-400 text-emerald-950 flex items-center justify-center shrink-0 shadow-xs">
+            <ArrowDownToLine className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Barang Masuk (Inbound)</h1>
-            <p className="text-sm text-emerald-50/90 mt-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Barang Masuk (Inbound)</h1>
+            <p className="text-xs sm:text-sm text-emerald-50/90 mt-1">
               Mode Total Gabungan (Multi-Lot tanpa jumlah per lot) · otomatis masuk antrean FIFO &amp; memperbarui warna denah
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 lg:border-l lg:border-white/20 lg:pl-6 tabular-nums">
-          <div>
-            <p className="text-xs text-emerald-100">Masuk Hari Ini</p>
-            <p className="text-xl font-bold font-mono mt-0.5">
-              +{formatNumber(todayInboundStats.zak)}{' '}
-              <span className="text-xs font-sans font-medium text-emerald-100">zak</span>
-            </p>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 lg:border-l lg:border-white/20 lg:pl-6 tabular-nums">
+          <div className="flex items-baseline sm:block justify-between gap-2">
+            <div>
+              <p className="text-xs text-emerald-100">Masuk Hari Ini</p>
+              <p className="text-xl font-bold font-mono text-yellow-300 mt-0.5">
+                +{formatNumber(todayInboundStats.zak)}{' '}
+                <span className="text-xs font-sans font-medium text-emerald-100">zak</span>
+              </p>
+            </div>
             <p className="text-[11px] font-mono text-emerald-100/90">
               {formatNumber(todayInboundStats.kg)} kg · {todayInboundStats.count} transaksi
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2">
             {onOpenMasterSku && (
               <button
                 type="button"
                 onClick={onOpenMasterSku}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 min-h-[40px] sm:min-h-0 text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl sm:rounded-lg transition-colors whitespace-nowrap"
               >
                 <BookMarked className="w-3.5 h-3.5" />
                 <span>Master SKU</span>
@@ -556,7 +672,7 @@ export function InboundPageView({
             <button
               type="button"
               onClick={onOpenMap}
-              className="px-3.5 py-2 text-xs font-semibold bg-white text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center px-3.5 py-2.5 sm:py-2 min-h-[40px] sm:min-h-0 text-xs font-bold bg-yellow-400 text-emerald-950 hover:bg-yellow-300 rounded-xl sm:rounded-lg transition-colors whitespace-nowrap"
             >
               Lihat Denah
             </button>
@@ -565,11 +681,13 @@ export function InboundPageView({
       </div>
 
       {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left: Inbound Form */}
         <form
+          ref={formRef}
           onSubmit={handleSubmit}
-          className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs"
+          noValidate
+          className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
@@ -581,6 +699,8 @@ export function InboundPageView({
                   type="button"
                   onClick={() => {
                     setMode('existing');
+                    setError(null);
+                    setInvalidField(null);
                     setSupplierTouched(false);
                     const res = resolveSupplier(selectedProduct);
                     setSupplier(res.value);
@@ -598,6 +718,8 @@ export function InboundPageView({
                   type="button"
                   onClick={() => {
                     setMode('new');
+                    setError(null);
+                    setInvalidField(null);
                     setSupplierTouched(false);
                     const matched = supplierByName.get(newName.trim().toLowerCase()) ?? '';
                     setSupplier(matched);
@@ -648,7 +770,7 @@ export function InboundPageView({
                   <button
                     type="button"
                     onClick={onOpenMasterSku}
-                    className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                    className="text-[11px] font-semibold text-emerald-700 hover:underline"
                   >
                     Kelola Master SKU →
                   </button>
@@ -695,24 +817,38 @@ export function InboundPageView({
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-slate-700">Kode SKU *</span>
                   <input
+                    ref={skuInputRef}
                     type="text"
-                    required
                     value={newSku}
-                    onChange={(e) => setNewSku(e.target.value.toUpperCase())}
+                    onChange={(e) => {
+                      setNewSku(e.target.value.toUpperCase());
+                      if (invalidField === 'sku') {
+                        setInvalidField(null);
+                        setError(null);
+                      }
+                    }}
                     placeholder="Mis. TPG-PRO-25"
                     maxLength={LIMITS.SKU_MAX}
-                    className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                    className={`w-full px-3 py-2 text-sm font-mono bg-white border rounded-lg focus:outline-none focus:border-emerald-600 ${
+                      invalidField === 'sku'
+                        ? 'border-red-400 ring-2 ring-red-100'
+                        : 'border-slate-200'
+                    }`}
                   />
                 </label>
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-slate-700">Nama Bahan *</span>
                   <input
+                    ref={nameInputRef}
                     type="text"
-                    required
                     value={newName}
                     onChange={(e) => {
                       const val = e.target.value;
                       setNewName(val);
+                      if (invalidField === 'name') {
+                        setInvalidField(null);
+                        setError(null);
+                      }
                       if (!supplierTouched) {
                         const matched = supplierByName.get(val.trim().toLowerCase()) ?? '';
                         setSupplier(matched);
@@ -721,7 +857,11 @@ export function InboundPageView({
                     }}
                     placeholder="Mis. Tepung Terigu Protein Tinggi"
                     maxLength={LIMITS.NAME_MAX}
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                    className={`w-full px-3 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:border-emerald-600 ${
+                      invalidField === 'name'
+                        ? 'border-red-400 ring-2 ring-red-100'
+                        : 'border-slate-200'
+                    }`}
                   />
                 </label>
                 <label className="block space-y-1">
@@ -774,11 +914,21 @@ export function InboundPageView({
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-slate-700">Tanggal Terima *</span>
               <input
+                ref={dateInputRef}
                 type="date"
-                required
                 value={receivedDate}
-                onChange={(e) => setReceivedDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600"
+                onChange={(e) => {
+                  setReceivedDate(e.target.value);
+                  if (invalidField === 'date') {
+                    setInvalidField(null);
+                    setError(null);
+                  }
+                }}
+                className={`w-full px-3.5 py-2.5 text-sm font-mono bg-slate-50 border rounded-xl focus:outline-none focus:bg-white focus:border-emerald-600 ${
+                  invalidField === 'date'
+                    ? 'border-red-400 ring-2 ring-red-100'
+                    : 'border-slate-200'
+                }`}
               />
             </label>
           </div>
@@ -788,7 +938,7 @@ export function InboundPageView({
             <span className="text-xs font-semibold text-slate-700 block">
               Kepemilikan Barang *
             </span>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
               {INBOUND_GOODS_OWNERS.map((owner) => {
                 const active = goodsOwner === owner;
                 return (
@@ -796,18 +946,22 @@ export function InboundPageView({
                     key={owner}
                     type="button"
                     onClick={() => setGoodsOwner(owner)}
-                    className={`px-4 py-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
+                    className={`px-4 py-3 min-h-[44px] rounded-xl border text-left transition-all flex items-center justify-between ${
                       active
                         ? owner === 'Bukit'
-                          ? 'bg-sky-600 border-sky-700 text-white shadow-xs ring-2 ring-sky-200'
-                          : 'bg-violet-600 border-violet-700 text-white shadow-xs ring-2 ring-violet-200'
+                          ? 'bg-emerald-700 border-emerald-800 text-white shadow-xs ring-2 ring-emerald-200'
+                          : 'bg-yellow-400 border-yellow-500 text-emerald-950 shadow-xs ring-2 ring-yellow-200'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
                     <span className="text-sm font-bold">Barang Punya {owner}</span>
                     <span
                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                        active ? 'bg-white/20 text-white' : 'bg-white border border-slate-200 text-slate-500'
+                        active
+                          ? owner === 'Alokasi'
+                            ? 'bg-emerald-950/15 text-emerald-950'
+                            : 'bg-white/20 text-white'
+                          : 'bg-white border border-slate-200 text-slate-500'
                       }`}
                     >
                       {owner}
@@ -867,32 +1021,32 @@ export function InboundPageView({
               Satuan &amp; Total Jumlah Masuk ({inputUnitMode === 'zak' ? 'Zak' : 'Kg'}) *
             </span>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {
                   if (inputUnitMode === 'kg' && qtyInZak > 0) setRawQty(String(qtyInZak));
                   setInputUnitMode('zak');
                 }}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all ${
+                className={`flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 min-h-[52px] rounded-xl border text-left transition-all ${
                   inputUnitMode === 'zak'
                     ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm ring-2 ring-emerald-200'
                     : 'bg-emerald-50/70 border-emerald-200 text-emerald-900 hover:bg-emerald-100/80 hover:border-emerald-300'
                 }`}
               >
                 <span
-                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 ${
                     inputUnitMode === 'zak'
                       ? 'bg-white/20 text-white'
                       : 'bg-emerald-100 text-emerald-700'
                   }`}
                 >
-                  <Package className="w-4.5 h-4.5" />
+                  <Package className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold leading-tight">Input Zak</span>
                   <span
-                    className={`block text-[11px] font-mono tabular-nums mt-0.5 ${
+                    className={`block text-[11px] font-mono tabular-nums mt-0.5 truncate ${
                       inputUnitMode === 'zak' ? 'text-emerald-100' : 'text-emerald-700/80'
                     }`}
                   >
@@ -908,126 +1062,176 @@ export function InboundPageView({
                     setRawQty(String(zakToKg(qtyInZak)));
                   setInputUnitMode('kg');
                 }}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all ${
+                className={`flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 min-h-[52px] rounded-xl border text-left transition-all ${
                   inputUnitMode === 'kg'
-                    ? 'bg-blue-600 border-blue-700 text-white shadow-sm ring-2 ring-blue-200'
-                    : 'bg-blue-50/70 border-blue-200 text-blue-900 hover:bg-blue-100/80 hover:border-blue-300'
+                    ? 'bg-yellow-400 border-yellow-500 text-emerald-950 shadow-sm ring-2 ring-yellow-200'
+                    : 'bg-yellow-50/70 border-yellow-200 text-amber-950 hover:bg-yellow-100/80 hover:border-yellow-300'
                 }`}
               >
                 <span
-                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 ${
                     inputUnitMode === 'kg'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-blue-100 text-blue-700'
+                      ? 'bg-emerald-950/10 text-emerald-950'
+                      : 'bg-yellow-100 text-amber-800'
                   }`}
                 >
-                  <Scale className="w-4.5 h-4.5" />
+                  <Scale className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold leading-tight">Input Kg</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold leading-tight">Input Kg</span>
+                    <span
+                      className={`block text-[11px] font-mono tabular-nums mt-0.5 truncate ${
+                        inputUnitMode === 'kg' ? 'text-emerald-950/80' : 'text-amber-800/80'
+                      }`}
+                    >
+                      Bebas (bisa &lt; {KG_PER_ZAK} kg)
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              <div className="relative flex items-center">
+                <input
+                  ref={qtyInputRef}
+                  type="text"
+                  inputMode="decimal"
+                  value={rawQty}
+                  onChange={(e) => {
+                    setRawQty(sanitizeDecimalInput(e.target.value));
+                    if (invalidField === 'qty') {
+                      setInvalidField(null);
+                      setError(null);
+                    }
+                  }}
+                  placeholder={
+                    inputUnitMode === 'zak'
+                      ? `Total sesuai SJ (mis. ${palletCap} zak)`
+                      : `Total berat dalam kg (mis. 10 atau ${zakToKg(palletCap)} kg)`
+                  }
+                  className={`w-full pl-4 pr-20 sm:pr-40 py-3.5 text-lg font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white transition-all ${
+                    invalidField === 'qty'
+                      ? 'bg-red-50/40 border-red-400 text-red-950 ring-2 ring-red-100'
+                      : inputUnitMode === 'zak'
+                      ? 'bg-emerald-50/35 border-emerald-300 text-emerald-950 placeholder:text-emerald-700/40 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
+                      : 'bg-yellow-50/40 border-yellow-400 text-amber-950 placeholder:text-amber-700/40 focus:border-amber-600 focus:ring-2 focus:ring-yellow-100'
+                  }`}
+                />
+                <div className="absolute right-2.5 flex items-center gap-2 pointer-events-none">
+                  {qtyInZak > 0 && (
+                    <span className="text-xs font-mono font-medium text-slate-500 tabular-nums hidden sm:inline">
+                      ={' '}
+                      {inputUnitMode === 'zak'
+                        ? `${formatNumber(zakToKg(qtyInZak))} kg`
+                        : `${formatNumber(qtyInZak)} zak`}
+                    </span>
+                  )}
                   <span
-                    className={`block text-[11px] font-mono tabular-nums mt-0.5 ${
-                      inputUnitMode === 'kg' ? 'text-blue-100' : 'text-blue-700/80'
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold uppercase tracking-wide ${
+                      inputUnitMode === 'zak'
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-yellow-400 text-emerald-950'
                     }`}
                   >
-                    Kelipatan {KG_PER_ZAK} kg
+                    {inputUnitMode === 'zak' ? 'ZAK' : 'KG'}
                   </span>
-                </span>
-              </button>
-            </div>
+                </div>
+              </div>
 
-            <div className="relative flex items-center">
-              <input
-                type="number"
-                required
-                min={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
-                step={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
-                value={rawQty}
-                onChange={(e) => setRawQty(e.target.value)}
-                placeholder={
-                  inputUnitMode === 'zak'
-                    ? `Total sesuai SJ (mis. ${palletCap} zak)`
-                    : `Total berat kelipatan 25 (mis. ${zakToKg(palletCap)} kg)`
-                }
-                className={`w-full pl-4 pr-36 py-3.5 text-lg font-mono font-bold tabular-nums rounded-xl border-2 focus:outline-none focus:bg-white transition-all ${
-                  inputUnitMode === 'zak'
-                    ? 'bg-emerald-50/35 border-emerald-300 text-emerald-950 placeholder:text-emerald-700/40 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
-                    : 'bg-blue-50/35 border-blue-300 text-blue-950 placeholder:text-blue-700/40 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
-                }`}
-              />
-              <div className="absolute right-2.5 flex items-center gap-2 pointer-events-none">
-                {qtyInZak > 0 && kgRemainder === 0 && (
-                  <span className="text-xs font-mono font-medium text-slate-500 tabular-nums hidden sm:inline">
-                    ={' '}
-                    {inputUnitMode === 'zak'
-                      ? `${formatNumber(zakToKg(qtyInZak))} kg`
-                      : `${formatNumber(qtyInZak)} zak`}
-                  </span>
+              {qtyInZak > 0 && (
+                <p className="text-xs font-mono text-slate-600 tabular-nums sm:hidden">
+                  ={' '}
+                  {inputUnitMode === 'zak'
+                    ? `${formatNumber(zakToKg(qtyInZak))} kg`
+                    : `${formatNumber(qtyInZak)} zak`}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {inputUnitMode === 'kg' ? (
+                  <>
+                    {[5, 10, 15, 25].map((presetKg) => (
+                      <button
+                        key={presetKg}
+                        type="button"
+                        onClick={() => setRawQty(String(presetKg))}
+                        className="px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono font-medium rounded-lg transition-colors tabular-nums bg-yellow-50 hover:bg-yellow-100 text-amber-950 border border-yellow-200"
+                      >
+                        {presetKg} kg
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setQuickZak(palletCap)}
+                      className="px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono font-medium rounded-lg transition-colors tabular-nums bg-emerald-100 hover:bg-emerald-200 text-emerald-900"
+                    >
+                      1 Pallet ({formatNumber(zakToKg(palletCap))} kg)
+                    </button>
+                  </>
+                ) : (
+                  [10, 20, 25, palletCap].map((presetZak) => (
+                    <button
+                      key={presetZak}
+                      type="button"
+                      onClick={() => setQuickZak(presetZak)}
+                      className={`px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono font-medium rounded-lg transition-colors tabular-nums ${
+                        presetZak === palletCap
+                          ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {presetZak === palletCap
+                        ? `1 Pallet Penuh (${palletCap} zak)`
+                        : `${presetZak} zak`}
+                    </button>
+                  ))
                 )}
-                <span
-                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold uppercase tracking-wide ${
-                    inputUnitMode === 'zak'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-blue-600 text-white'
-                  }`}
-                >
-                  {inputUnitMode === 'zak' ? 'ZAK' : 'KG'}
-                </span>
+                {currentSlot.status === 'partial' && currentSlot.remainingCapacityZak > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickZak(currentSlot.remainingCapacityZak)}
+                    className="px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 text-xs font-mono font-medium bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg transition-colors tabular-nums"
+                  >
+                    Penuhkan {rackCode} (+
+                    {inputUnitMode === 'kg'
+                      ? `${formatNumber(zakToKg(currentSlot.remainingCapacityZak))} kg`
+                      : `${formatNumber(currentSlot.remainingCapacityZak)} zak`}
+                    )
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {[10, 20, 25, palletCap].map((presetZak) => (
-                <button
-                  key={presetZak}
-                  type="button"
-                  onClick={() => setQuickZak(presetZak)}
-                  className={`px-3 py-1.5 text-xs font-mono font-medium rounded-lg transition-colors tabular-nums ${
-                    presetZak === palletCap
-                      ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {presetZak === palletCap
-                    ? `1 Pallet Penuh (${palletCap} zak)`
-                    : `${presetZak} zak`}
-                </button>
-              ))}
-              {currentSlot.status === 'partial' && currentSlot.remainingCapacityZak > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setQuickZak(currentSlot.remainingCapacityZak)}
-                  className="px-3 py-1.5 text-xs font-mono font-medium bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg transition-colors tabular-nums"
-                >
-                  Penuhkan {rackCode} (+{currentSlot.remainingCapacityZak} zak)
-                </button>
-              )}
-            </div>
-            {kgRemainder !== 0 && (
-              <p className="text-xs text-red-700 font-medium">
-                Berat harus kelipatan {KG_PER_ZAK} kg (kelebihan {kgRemainder} kg).
-              </p>
-            )}
-          </div>
-
           {/* Multi-Lot Tag Input (Mode Total Gabungan — tanpa jumlah per lot) */}
-          <div className="space-y-3 p-4 rounded-2xl bg-slate-50/80 border border-slate-200">
+          <div
+            className={`space-y-3 p-4 rounded-2xl border transition-colors ${
+              invalidField === 'lot'
+                ? 'bg-red-50/40 border-red-400 ring-2 ring-red-100'
+                : 'bg-slate-50/80 border-slate-200'
+            }`}
+          >
             <div>
               <span className="text-xs font-bold text-slate-800 block">
                 Lot — Total Gabungan ({effectiveLotPreviewCount} Lot) *
               </span>
               <span className="text-[11px] text-slate-500">
-                Ketik beberapa No. Lot tanpa perlu isi jumlah per lot (tekan Enter atau koma)
+                Ketik No. Lot (minimal 2 karakter). Bisa langsung klik Simpan atau tekan Enter untuk multi-lot.
               </span>
             </div>
 
             <div className="flex gap-2">
               <input
+                ref={lotInputRef}
                 type="text"
                 value={lotInput}
-                onChange={(e) => handleLotInputChange(e.target.value)}
+                onChange={(e) => {
+                  handleLotInputChange(e.target.value);
+                  if (invalidField === 'lot') {
+                    setInvalidField(null);
+                    setError(null);
+                  }
+                }}
                 onKeyDown={handleLotKeyDown}
-                placeholder="Ketik No. Lot lalu Enter (bisa pisah koma: LOT-A, LOT-B)"
+                placeholder="Ketik No. Lot (contoh: LOT-01)"
                 className="flex-1 px-3.5 py-2.5 text-sm font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
               <button
@@ -1129,19 +1333,29 @@ export function InboundPageView({
             />
           </label>
 
-          <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-100">
+          {error && (
+            <div
+              role="alert"
+              className="p-3.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-4 border-t border-slate-100">
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] text-sm font-medium text-slate-600 hover:text-slate-900 border border-slate-200 sm:border-transparent hover:bg-slate-100 rounded-xl transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Reset</span>
             </button>
             <button
               type="submit"
-              disabled={saving || kgRemainder !== 0}
-              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors shadow-xs disabled:opacity-55"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[44px] text-sm font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 active:scale-[0.99] transition-all shadow-xs disabled:opacity-55 cursor-pointer"
             >
               <ArrowDownToLine className="w-4 h-4" />
               <span>
@@ -1157,7 +1371,7 @@ export function InboundPageView({
 
         {/* Right: Visual Floor Location Picker + Capacity Preview */}
         <div className="xl:col-span-5 space-y-5 xl:sticky xl:top-20">
-          <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
+          <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-emerald-600" />
@@ -1198,7 +1412,7 @@ export function InboundPageView({
                     type="button"
                     onClick={() => setRackCode(r)}
                     className={`p-2 rounded-lg border text-left transition-all ${tone} ${
-                      isSelected ? 'ring-2 ring-slate-900 border-slate-900' : ''
+                      isSelected ? 'ring-2 ring-emerald-900 border-emerald-900' : ''
                     }`}
                   >
                     <p className="font-mono text-[11px] font-bold leading-none">{r}</p>
@@ -1211,7 +1425,7 @@ export function InboundPageView({
                                 : st.curahCapacityZak
                             }`
                           : '0'
-                        : `${st.totalZak}/${st.capacityZak}`}
+                        : `${formatNumber(st.totalZak)}/${st.capacityZak}`}
                     </p>
                   </button>
                 );
@@ -1242,7 +1456,7 @@ export function InboundPageView({
                   Simulasi Kapasitas {rackCode}
                 </h3>
                 {resolvedRackCaps.isCustom && (
-                  <span className="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                  <span className="rounded bg-yellow-50 border border-yellow-300 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                     Kustom
                   </span>
                 )}
@@ -1315,121 +1529,204 @@ export function InboundPageView({
         </div>
       </div>
 
-      {/* Recent Inbound History */}
+      {/* Recent Inbound History (Scrollable on HP & PC) */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">
-            Riwayat Barang Masuk Terbaru ({recentInbound.length})
-          </h2>
-          <span className="text-xs text-slate-500">Tersimpan otomatis secara real-time</span>
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Riwayat Barang Masuk Terbaru ({recentInbound.length})
+            </h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Gulir ke bawah untuk cek riwayat barang masuk terbaru · tersimpan otomatis
+            </p>
+          </div>
+          {recentInbound.length > 5 && (
+            <button
+              type="button"
+              onClick={() => {
+                historyMobileScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                historyDesktopScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap"
+            >
+              Ke Teratas
+            </button>
+          )}
         </div>
         {recentInbound.length === 0 ? (
           <p className="py-10 text-center text-sm text-slate-500">
             Belum ada transaksi barang masuk yang tercatat.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
-                  <th className="py-2.5 px-5">Waktu &amp; Transaksi</th>
-                  <th className="py-2.5 px-5">Bahan &amp; Lot</th>
-                  <th className="py-2.5 px-5">Lokasi</th>
-                  <th className="py-2.5 px-5 text-right">Jumlah</th>
-                  <th className="py-2.5 px-5">Pemasok</th>
-                  <th className="py-2.5 px-5">PO / SJ &amp; Catatan</th>
-                  {onEditTransaction && <th className="py-2.5 px-5 text-right">Aksi</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {recentInbound.map((m) => (
-                  <tr key={m.id} className="hover:bg-emerald-50/30 transition-colors">
-                    <td className="py-2.5 px-5 whitespace-nowrap">
-                      <p className="text-xs font-medium text-slate-800 tabular-nums">
-                        {formatDateTime(m.occurredAtMs)}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+          <>
+            {/* Mobile Scrollable Cards (< md) */}
+            <div
+              ref={historyMobileScrollRef}
+              className="md:hidden max-h-[420px] overflow-y-auto overscroll-contain divide-y divide-slate-100"
+            >
+              {recentInbound.map((m) => (
+                <div key={m.id} className="p-4 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-900">
+                          {m.rackCode}
+                        </span>
                         {m.goodsOwner && (
                           <span
                             className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                               m.goodsOwner === 'Bukit'
-                                ? 'bg-sky-50 text-sky-800 border border-sky-200'
-                                : 'bg-violet-50 text-violet-800 border border-violet-200'
+                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200'
                             }`}
                           >
                             {m.goodsOwner}
                           </span>
                         )}
-                        {m.sageTransactionNo && (
-                          <span className="font-mono text-[11px] font-medium text-emerald-700">
-                            Sage: {m.sageTransactionNo}
-                          </span>
-                        )}
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          {formatDateTime(m.occurredAtMs)}
+                        </span>
                       </div>
-                    </td>
-                    <td className="py-2.5 px-5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <p className="font-medium text-slate-900 whitespace-nowrap">
-                          {m.productName}
-                        </p>
-                        {gradeByProductId.get(m.productId) && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
-                            {gradeByProductId.get(m.productId)}
-                          </span>
-                        )}
-                      </div>
+                      <p className="font-semibold text-sm text-slate-900 mt-1">{m.productName}</p>
                       <button
                         type="button"
                         onClick={() => onTrackBatch(m.batchCode)}
-                        className="text-xs font-mono text-emerald-700 hover:underline whitespace-nowrap"
+                        className="text-xs font-mono text-emerald-700 hover:underline"
                       >
                         {m.batchCode}
                       </button>
-                    </td>
-                    <td className="py-2.5 px-5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
-                      {m.rackCode}
-                      <span className="font-sans font-normal text-slate-400 ml-1.5">
-                        {getWarehouseDisplayName(m.warehouse)}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                      <span className="font-bold text-emerald-700">
-                        +{formatNumber(m.quantity)} zak
-                      </span>
-                      <span className="block text-[11px] text-slate-400">
+                    </div>
+                    <div className="text-right font-mono text-xs tabular-nums shrink-0">
+                      <p className="font-bold text-emerald-700">+{formatNumber(m.quantity)} zak</p>
+                      <p className="text-[11px] text-slate-400">
                         {formatNumber(zakToKg(m.quantity))} kg
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-5 text-xs text-slate-600 truncate max-w-[160px]">
-                      {m.counterparty || '—'}
-                    </td>
-                    <td
-                      className="py-2.5 px-5 text-xs text-slate-500 truncate max-w-[260px]"
-                      title={m.notes || ''}
-                    >
-                      {m.notes || '—'}
-                    </td>
-                    {onEditTransaction && (
-                      <td className="py-2.5 px-5 text-right whitespace-nowrap">
-                        {!m.referenceNo.startsWith('OPN-') ? (
-                          <button
-                            type="button"
-                            onClick={() => onEditTransaction(m)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            <span>Edit</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">Opname</span>
-                        )}
-                      </td>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500 pt-1">
+                    <span className="truncate">{m.counterparty || m.notes || '—'}</span>
+                    {onEditTransaction && !m.referenceNo.startsWith('OPN-') && (
+                      <button
+                        type="button"
+                        onClick={() => onEditTransaction(m)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg shrink-0"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
                     )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Scrollable Table (md+) */}
+            <div
+              ref={historyDesktopScrollRef}
+              className="hidden md:block max-h-[440px] overflow-y-auto overflow-x-auto overscroll-contain"
+            >
+              <table className="w-full text-left border-collapse">
+                <thead className="sticky top-0 z-10 bg-slate-50 shadow-[0_1px_0_0_rgba(226,232,240,1)]">
+                  <tr className="text-xs font-medium text-slate-500">
+                    <th className="py-2.5 px-5">Waktu &amp; Transaksi</th>
+                    <th className="py-2.5 px-5">Bahan &amp; Lot</th>
+                    <th className="py-2.5 px-5">Lokasi</th>
+                    <th className="py-2.5 px-5 text-right">Jumlah</th>
+                    <th className="py-2.5 px-5">Pemasok</th>
+                    <th className="py-2.5 px-5">PO / SJ &amp; Catatan</th>
+                    {onEditTransaction && <th className="py-2.5 px-5 text-right">Aksi</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {recentInbound.map((m) => (
+                    <tr key={m.id} className="hover:bg-emerald-50/30 transition-colors">
+                      <td className="py-2.5 px-5 whitespace-nowrap">
+                        <p className="text-xs font-medium text-slate-800 tabular-nums">
+                          {formatDateTime(m.occurredAtMs)}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          {m.goodsOwner && (
+                            <span
+                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                m.goodsOwner === 'Bukit'
+                                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                  : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              }`}
+                            >
+                              {m.goodsOwner}
+                            </span>
+                          )}
+                          {m.sageTransactionNo && (
+                            <span className="font-mono text-[11px] font-medium text-emerald-700">
+                              Sage: {m.sageTransactionNo}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-5 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 whitespace-nowrap">
+                          <p className="font-medium text-slate-900 whitespace-nowrap">
+                            {m.productName}
+                          </p>
+                          {gradeByProductId.get(m.productId) && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
+                              {gradeByProductId.get(m.productId)}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onTrackBatch(m.batchCode)}
+                          className="text-xs font-mono text-emerald-700 hover:underline whitespace-nowrap"
+                        >
+                          {m.batchCode}
+                        </button>
+                      </td>
+                      <td className="py-2.5 px-5 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                        {m.rackCode}
+                        <span className="font-sans font-normal text-slate-400 ml-1.5">
+                          {getWarehouseDisplayName(m.warehouse)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-5 text-right font-mono text-xs tabular-nums whitespace-nowrap">
+                        <span className="font-bold text-emerald-700">
+                          +{formatNumber(m.quantity)} zak
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          {formatNumber(zakToKg(m.quantity))} kg
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-5 text-xs text-slate-600 truncate max-w-[160px]">
+                        {m.counterparty || '—'}
+                      </td>
+                      <td
+                        className="py-2.5 px-5 text-xs text-slate-500 truncate max-w-[260px]"
+                        title={m.notes || ''}
+                      >
+                        {m.notes || '—'}
+                      </td>
+                      {onEditTransaction && (
+                        <td className="py-2.5 px-5 text-right whitespace-nowrap">
+                          {!m.referenceNo.startsWith('OPN-') ? (
+                            <button
+                              type="button"
+                              onClick={() => onEditTransaction(m)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Opname</span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>

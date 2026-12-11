@@ -25,6 +25,8 @@ import {
   getWarehouseDisplayName,
   getWarehouseFromRack,
   isHoldWarehouse,
+  kgToZak,
+  normalizeQty,
   toIsoDateInput,
   zakToKg,
 } from './modalHelpers';
@@ -50,26 +52,26 @@ function ModalShell({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg my-auto overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
+      <div className="bg-white border border-emerald-200 rounded-xl w-full max-w-lg my-auto overflow-hidden shadow-xl">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-emerald-100 bg-emerald-50/70 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-base font-bold text-slate-900">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-slate-600 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-800 rounded-md hover:bg-slate-100"
+            className="p-1.5 text-slate-400 hover:text-emerald-900 rounded-md hover:bg-emerald-100"
             aria-label="Tutup dialog"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 max-h-[82vh] overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-5 max-h-[85dvh] overflow-y-auto">{children}</div>
       </div>
     </div>
   );
@@ -175,7 +177,7 @@ export function ProductModal({
               onChange={(e) => setSku(e.target.value.toUpperCase())}
               placeholder="Mis. TPG-PRO-25"
               maxLength={40}
-              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600 disabled:opacity-60"
+              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600 disabled:opacity-60"
             />
           </label>
           <label className="block space-y-1">
@@ -183,7 +185,7 @@ export function ProductModal({
             <select
               value={palletType}
               onChange={(e) => setPalletType(e.target.value as PalletType)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               <option value="curah">{PALLET_LABELS.curah}</option>
               <option value="palletan">{PALLET_LABELS.palletan}</option>
@@ -201,7 +203,7 @@ export function ProductModal({
               onChange={(e) => setName(e.target.value)}
               placeholder="Mis. Tepung Terigu Protein Tinggi"
               maxLength={120}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
           <label className="block space-y-1">
@@ -212,7 +214,7 @@ export function ProductModal({
               onChange={(e) => setGrade(e.target.value)}
               placeholder="Mis. Grade A / R1"
               maxLength={50}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
         </div>
@@ -223,7 +225,7 @@ export function ProductModal({
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {COMMON_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -239,7 +241,7 @@ export function ProductModal({
               min={0}
               value={minStock}
               onChange={(e) => setMinStock(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
             <span className="text-[11px] font-mono text-slate-400 tabular-nums block">
               = {formatNumber(zakToKg(minStockNum))} kg
@@ -253,23 +255,23 @@ export function ProductModal({
               value={shelfLifeDays}
               onChange={(e) => setShelfLifeDays(e.target.value)}
               placeholder="0 = bebas"
-              className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-60"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 disabled:opacity-60"
           >
             {saving ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan SKU'}
           </button>
@@ -329,16 +331,15 @@ export function InboundModal({
   const palletCap = PALLET_CAPACITY[palletType];
 
   const numericRaw = Number(rawQty) || 0;
-  const kgRemainder = inputUnitMode === 'kg' && numericRaw > 0 ? numericRaw % KG_PER_ZAK : 0;
   const qtyInZak =
-    inputUnitMode === 'zak' ? Math.round(numericRaw) : Math.floor(numericRaw / KG_PER_ZAK);
+    inputUnitMode === 'zak' ? normalizeQty(numericRaw) : kgToZak(numericRaw);
 
   const currentSlotBatches = useMemo(
     () => batches.filter((b) => b.status === 'active' && b.remainingQty > 0 && b.rackCode === rackCode),
     [batches, rackCode]
   );
   const currentSlot = useMemo(() => getSlotStatus(currentSlotBatches), [currentSlotBatches]);
-  const projectedZak = currentSlot.totalZak + Math.max(0, qtyInZak);
+  const projectedZak = normalizeQty(currentSlot.totalZak + Math.max(0, qtyInZak));
   const effectiveCap =
     currentSlot.status === 'empty'
       ? palletCap
@@ -374,13 +375,10 @@ export function InboundModal({
     e.preventDefault();
     setError(null);
 
-    if (inputUnitMode === 'kg' && kgRemainder !== 0) {
-      setError(`Berat harus kelipatan ${KG_PER_ZAK} kg (1 zak = ${KG_PER_ZAK} kg).`);
-      return;
-    }
-
     if (!Number.isFinite(qtyInZak) || qtyInZak <= 0) {
-      setError('Masukkan jumlah barang masuk yang valid (> 0 zak).');
+      setError(
+        `Masukkan jumlah barang masuk yang valid (> 0 ${inputUnitMode === 'zak' ? 'zak' : 'kg'}).`
+      );
       return;
     }
 
@@ -459,14 +457,14 @@ export function InboundModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {products.length > 0 && (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-emerald-100/70 rounded-lg">
             <button
               type="button"
               onClick={() => setMode('existing')}
-              className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
+              className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
                 mode === 'existing'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'text-emerald-900 hover:bg-white/60'
               }`}
             >
               Barang Terdaftar
@@ -477,10 +475,10 @@ export function InboundModal({
                 setMode('new');
                 setBatchCode(generateBatchCode(newSku));
               }}
-              className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
+              className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
                 mode === 'new'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-yellow-400 text-emerald-950 shadow-xs'
+                  : 'text-emerald-900 hover:bg-white/60'
               }`}
             >
               + Barang / SKU Baru
@@ -502,7 +500,7 @@ export function InboundModal({
               required
               value={productId}
               onChange={(e) => handleProductChange(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -527,7 +525,7 @@ export function InboundModal({
                   }}
                   placeholder="Mis. TPG-PRO-25"
                   maxLength={40}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
                 />
               </label>
               <label className="block space-y-1">
@@ -535,7 +533,7 @@ export function InboundModal({
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
                 >
                   {COMMON_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -554,7 +552,7 @@ export function InboundModal({
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Mis. Tepung Terigu Protein Tinggi"
                 maxLength={120}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
               />
             </label>
             <label className="block space-y-1">
@@ -564,7 +562,7 @@ export function InboundModal({
                 min={0}
                 value={newMinStock}
                 onChange={(e) => setNewMinStock(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
               />
             </label>
           </div>
@@ -584,8 +582,8 @@ export function InboundModal({
                   onClick={() => setPalletType(pt)}
                   className={`px-3 py-2.5 text-left rounded-lg border transition-colors ${
                     active
-                      ? 'bg-blue-50 border-blue-600 text-blue-950'
-                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                      ? 'bg-emerald-50 border-emerald-600 text-emerald-950'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-300'
                   }`}
                 >
                   <p className="text-xs font-semibold capitalize">
@@ -607,7 +605,7 @@ export function InboundModal({
             <select
               value={warehouse}
               onChange={(e) => handleWarehouseChange(e.target.value as WarehouseCode)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {WAREHOUSE_DEFINITIONS.map((w) => (
                 <option key={w.code} value={w.code}>
@@ -622,7 +620,7 @@ export function InboundModal({
             <select
               value={rackCode}
               onChange={(e) => setRackCode(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {racksForWarehouse.map((r) => {
                 const st = getSlotStatus(
@@ -632,8 +630,8 @@ export function InboundModal({
                   st.status === 'empty'
                     ? 'Kosong'
                     : st.status === 'full'
-                    ? `Full ${st.totalZak}/${st.capacityZak}`
-                    : `${st.totalZak}/${st.capacityZak} zak`;
+                    ? `Full ${formatNumber(st.totalZak)}/${st.capacityZak}`
+                    : `${formatNumber(st.totalZak)}/${st.capacityZak} zak`;
                 return (
                   <option key={r} value={r}>
                     {r} — {tag}
@@ -657,8 +655,8 @@ export function InboundModal({
                   if (inputUnitMode === 'kg' && qtyInZak > 0) setRawQty(String(qtyInZak));
                   setInputUnitMode('zak');
                 }}
-                className={`px-2 py-0.5 rounded font-medium ${
-                  inputUnitMode === 'zak' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                className={`px-2 py-0.5 rounded font-semibold ${
+                  inputUnitMode === 'zak' ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600'
                 }`}
               >
                 Zak
@@ -669,8 +667,8 @@ export function InboundModal({
                   if (inputUnitMode === 'zak' && qtyInZak > 0) setRawQty(String(zakToKg(qtyInZak)));
                   setInputUnitMode('kg');
                 }}
-                className={`px-2 py-0.5 rounded font-medium ${
-                  inputUnitMode === 'kg' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                className={`px-2 py-0.5 rounded font-semibold ${
+                  inputUnitMode === 'kg' ? 'bg-yellow-400 text-emerald-950 shadow-xs' : 'text-slate-600'
                 }`}
               >
                 Kg
@@ -680,37 +678,60 @@ export function InboundModal({
 
           <input
             type="number"
+            inputMode="decimal"
             required
-            min={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
-            step={inputUnitMode === 'zak' ? 1 : KG_PER_ZAK}
+            min={0.01}
+            step="any"
             value={rawQty}
             onChange={(e) => setRawQty(e.target.value)}
             placeholder={
               inputUnitMode === 'zak'
                 ? `Mis. ${palletCap} (1 pallet penuh)`
-                : `Mis. ${zakToKg(palletCap)} (kelipatan 25 kg)`
+                : `Mis. 10 atau ${zakToKg(palletCap)} kg (bisa < 25 kg)`
             }
-            className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+            className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
           />
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {[10, 25, palletCap].map((presetZak) => (
-              <button
-                key={presetZak}
-                type="button"
-                onClick={() => setQuickZak(presetZak)}
-                className="px-2.5 py-1 text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors tabular-nums"
-              >
-                {presetZak === palletCap ? `1 Plt Full (${palletCap} zak)` : `${presetZak} zak`}
-              </button>
-            ))}
+            {inputUnitMode === 'kg' ? (
+              <>
+                {[5, 10, 15, 25].map((presetKg) => (
+                  <button
+                    key={presetKg}
+                    type="button"
+                    onClick={() => setRawQty(String(presetKg))}
+                    className="px-2.5 py-1 text-[11px] font-mono bg-yellow-50 hover:bg-yellow-100 text-amber-950 border border-yellow-200 rounded-md transition-colors tabular-nums"
+                  >
+                    {presetKg} kg
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setQuickZak(palletCap)}
+                  className="px-2.5 py-1 text-[11px] font-mono bg-emerald-100 hover:bg-emerald-200 text-emerald-900 rounded-md transition-colors tabular-nums"
+                >
+                  1 Plt ({formatNumber(zakToKg(palletCap))} kg)
+                </button>
+              </>
+            ) : (
+              [10, 25, palletCap].map((presetZak) => (
+                <button
+                  key={presetZak}
+                  type="button"
+                  onClick={() => setQuickZak(presetZak)}
+                  className="px-2.5 py-1 text-[11px] font-mono bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md transition-colors tabular-nums"
+                >
+                  {presetZak === palletCap ? `1 Plt Full (${palletCap} zak)` : `${presetZak} zak`}
+                </button>
+              ))
+            )}
             {currentSlot.status === 'partial' && currentSlot.remainingCapacityZak > 0 && (
               <button
                 type="button"
                 onClick={() => setQuickZak(currentSlot.remainingCapacityZak)}
                 className="px-2.5 py-1 text-[11px] font-mono bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-md transition-colors tabular-nums"
               >
-                Penuhkan ({currentSlot.remainingCapacityZak} zak)
+                Penuhkan ({formatNumber(currentSlot.remainingCapacityZak)} zak)
               </button>
             )}
           </div>
@@ -737,11 +758,6 @@ export function InboundModal({
                 {formatNumber(projectedZak)}/{effectiveCap} zak · {projectedState}
               </span>
             </div>
-            {kgRemainder !== 0 && (
-              <p className="text-red-700 font-sans pt-0.5">
-                Berat harus kelipatan {KG_PER_ZAK} kg (sisa {kgRemainder} kg).
-              </p>
-            )}
           </div>
         </div>
 
@@ -754,7 +770,7 @@ export function InboundModal({
               value={batchCode}
               onChange={(e) => setBatchCode(e.target.value.toUpperCase())}
               maxLength={50}
-              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
           <label className="block space-y-1">
@@ -765,7 +781,7 @@ export function InboundModal({
               onChange={(e) => setSupplier(e.target.value)}
               placeholder="Mis. PT Sumber Makmur"
               maxLength={100}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
         </div>
@@ -778,7 +794,7 @@ export function InboundModal({
               required
               value={receivedDate}
               onChange={(e) => setReceivedDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
           <label className="block space-y-1">
@@ -787,7 +803,7 @@ export function InboundModal({
               type="date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
         </div>
@@ -800,22 +816,22 @@ export function InboundModal({
             onChange={(e) => setNotes(e.target.value)}
             placeholder="No. surat jalan / kondisi zak (opsional)"
             maxLength={240}
-            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
           />
         </label>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
           >
             Batal
           </button>
           <button
             type="submit"
-            disabled={saving || kgRemainder !== 0}
-            className="px-4 py-2 text-sm font-semibold bg-blue-700 text-white rounded-lg hover:bg-blue-800 disabled:opacity-60"
+            disabled={saving}
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 disabled:opacity-60"
           >
             {saving ? 'Menyimpan...' : 'Simpan Barang Masuk'}
           </button>
@@ -872,7 +888,7 @@ export function OutboundFifoModal({
     ? productId
     : productsWithStock[0]?.product.id ?? '';
   const selectedEntry = productsWithStock.find((x) => x.product.id === activeProductId);
-  const reqQty = Math.max(0, Math.round(Number(quantity) || 0));
+  const reqQty = normalizeQty(Number(quantity) || 0);
 
   const allocation = useMemo(() => {
     const productBatches = batches.filter(
@@ -964,7 +980,7 @@ export function OutboundFifoModal({
                 setProductId(e.target.value);
                 setQuantity('');
               }}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {productsWithStock.map(({ product, total }) => (
                 <option key={product.id} value={product.id}>
@@ -991,14 +1007,15 @@ export function OutboundFifoModal({
               <span className="text-xs font-medium text-slate-700">Jumlah Keluar (Zak) *</span>
               <input
                 type="number"
+                inputMode="decimal"
                 required
-                min={1}
+                min={0.01}
                 max={allocation.totalAvailable}
-                step={1}
+                step="any"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                placeholder={`Maks. ${allocation.totalAvailable} zak`}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                placeholder={`Maks. ${formatNumber(allocation.totalAvailable)} zak`}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
               />
               {reqQty > 0 && (
                 <span className="text-[11px] font-mono text-slate-500 tabular-nums block">
@@ -1015,7 +1032,7 @@ export function OutboundFifoModal({
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder="Mis. Lini Produksi / Customer A"
                 maxLength={100}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
               />
             </label>
           </div>
@@ -1028,7 +1045,7 @@ export function OutboundFifoModal({
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Opsional"
               maxLength={240}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             />
           </label>
 
@@ -1086,18 +1103,18 @@ export function OutboundFifoModal({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={!canSubmit || saving}
-              className="px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 disabled:opacity-50"
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-bold bg-yellow-400 text-emerald-950 rounded-lg hover:bg-yellow-300 disabled:opacity-50"
             >
               {saving ? 'Memproses...' : 'Konfirmasi Keluar FIFO'}
             </button>
@@ -1204,7 +1221,7 @@ export function TransferModal({
                 const list = WAREHOUSE_MAP[nextWh].racks;
                 setTargetRack(list.find((r) => r !== batch.rackCode) ?? list[0]);
               }}
-              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {WAREHOUSE_DEFINITIONS.map((w) => (
                 <option key={w.code} value={w.code}>
@@ -1218,7 +1235,7 @@ export function TransferModal({
             <select
               value={targetRack}
               onChange={(e) => setTargetRack(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+              className="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
             >
               {racksForWarehouse.map((r) => (
                 <option key={r} value={r} disabled={r === batch.rackCode}>
@@ -1237,22 +1254,22 @@ export function TransferModal({
             onChange={(e) => setReason(e.target.value)}
             placeholder="Mis. Lolos QC, re-pack selesai, atau penataan ulang"
             maxLength={100}
-            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
           />
         </label>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={saving || targetRack === batch.rackCode}
-            className="px-4 py-2 text-sm font-medium bg-blue-700 text-white rounded-lg hover:bg-blue-800 disabled:opacity-50"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 disabled:opacity-50"
           >
             {saving ? 'Memindahkan...' : `Pindah ke ${targetRack}`}
           </button>

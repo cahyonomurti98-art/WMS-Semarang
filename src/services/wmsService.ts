@@ -21,6 +21,7 @@ import {
   SKU_PATTERN,
   getPalletType,
   getWarehouseFromRack,
+  normalizeQty,
   sanitizeCode,
   type BillingRecap,
   type FifoAllocationLine,
@@ -176,7 +177,7 @@ export async function recordInbound(
     throw new Error(`Kode lokasi "${rackCode}" tidak valid (Gudang A–H, Karantina KR1–KR8, Perbaikan PB1–PB8).`);
   }
 
-  const quantity = Math.round(Number(input.quantity));
+  const quantity = normalizeQty(Number(input.quantity));
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000_000) {
     throw new Error('Jumlah barang masuk harus lebih dari 0 zak.');
   }
@@ -311,7 +312,7 @@ export async function recordInboundWithNewProduct(
     throw new Error(`Kode lokasi "${rackCode}" tidak valid (Gudang A–H, Karantina KR1–KR8, Perbaikan PB1–PB8).`);
   }
 
-  const quantity = Math.round(Number(input.quantity));
+  const quantity = normalizeQty(Number(input.quantity));
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000_000) {
     throw new Error('Jumlah barang masuk harus lebih dari 0 zak.');
   }
@@ -325,7 +326,10 @@ export async function recordInboundWithNewProduct(
     input.batchCode?.trim() || generateBatchCode(sku),
     LIMITS.BATCH_CODE_MAX
   );
-  const referenceNo = generateReferenceNo('IN');
+  if (batchCode.length < 2) {
+    throw new Error('Kode Lot / Batch minimal 2 karakter (huruf, angka, - atau _).');
+  }
+  const referenceNo = sanitizeCode(generateReferenceNo('IN'), LIMITS.REF_MAX);
   const supplier = input.supplier.trim().slice(0, LIMITS.SUPPLIER_MAX);
   const grade = (input.grade?.trim() || '').slice(0, LIMITS.GRADE_MAX);
   const notes = input.notes.trim().slice(0, LIMITS.NOTES_MAX);
@@ -452,7 +456,7 @@ export async function recordMultiLotInbound(
     if (lotCode.length < 2) {
       throw new Error(`No. Lot baris #${idx + 1} minimal 2 karakter (huruf/angka/-/_).`);
     }
-    const quantity = Math.round(Number(line.quantity));
+    const quantity = normalizeQty(Number(line.quantity));
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000_000) {
       throw new Error(`Jumlah pada Lot "${lotCode}" harus lebih dari 0 zak.`);
     }
@@ -480,7 +484,7 @@ export async function recordMultiLotInbound(
     const batchId = generateDocId('bch');
     const movementId = generateDocId('mov');
     batchIds.push(batchId);
-    totalQty += lot.quantity;
+    totalQty = normalizeQty(totalQty + lot.quantity);
     const occurredAtMs = baseMs + idx;
 
     wb.set(doc(db, 'stockBatches', batchId), {
@@ -597,7 +601,7 @@ export async function recordMultiLotInboundWithNewProduct(
     if (lotCode.length < 2) {
       throw new Error(`No. Lot baris #${idx + 1} minimal 2 karakter (huruf/angka/-/_).`);
     }
-    const quantity = Math.round(Number(line.quantity));
+    const quantity = normalizeQty(Number(line.quantity));
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000_000) {
       throw new Error(`Jumlah pada Lot "${lotCode}" harus lebih dari 0 zak.`);
     }
@@ -637,7 +641,7 @@ export async function recordMultiLotInboundWithNewProduct(
     const batchId = generateDocId('bch');
     const movementId = generateDocId('mov');
     batchIds.push(batchId);
-    totalQty += lot.quantity;
+    totalQty = normalizeQty(totalQty + lot.quantity);
     const occurredAtMs = baseMs + idx;
 
     wb.set(doc(db, 'stockBatches', batchId), {
@@ -727,10 +731,12 @@ export async function recordFifoOutbound(
   const wb = writeBatch(db);
 
   for (const line of input.allocations) {
-    const newRemaining = line.batch.remainingQty - line.takeQty;
-    if (newRemaining < 0 || line.takeQty <= 0) {
+    const takeQty = normalizeQty(line.takeQty);
+    const rawRemaining = line.batch.remainingQty - takeQty;
+    if (rawRemaining < -0.00005 || takeQty <= 0) {
       throw new Error(`Jumlah keluar untuk batch ${line.batch.batchCode} tidak valid.`);
     }
+    const newRemaining = normalizeQty(Math.max(0, rawRemaining));
     const newStatus = newRemaining === 0 ? 'depleted' : 'active';
 
     wb.update(doc(db, 'stockBatches', line.batch.id), {
@@ -753,7 +759,7 @@ export async function recordFifoOutbound(
       warehouse: line.batch.warehouse,
       rackCode: line.batch.rackCode,
       fromRackCode: '',
-      quantity: line.takeQty,
+      quantity: takeQty,
       balanceAfter: newRemaining,
       counterparty: recipient,
       operatorName,
@@ -805,7 +811,7 @@ export async function updateInboundTransaction(
     );
   }
 
-  const quantity = Math.round(Number(input.quantity));
+  const quantity = normalizeQty(Number(input.quantity));
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000_000) {
     throw new Error('Jumlah barang masuk harus lebih dari 0 zak.');
   }
@@ -856,15 +862,17 @@ export async function updateInboundTransaction(
   }
 
   const delta = quantity - movement.quantity;
-  const newInitialQty = batchData.initialQty + delta;
-  const newRemainingQty = batchData.remainingQty + delta;
-  const usedQty = Math.max(0, batchData.initialQty - batchData.remainingQty);
+  const rawNewInitial = batchData.initialQty + delta;
+  const rawNewRemaining = batchData.remainingQty + delta;
+  const usedQty = normalizeQty(Math.max(0, batchData.initialQty - batchData.remainingQty));
 
-  if (newRemainingQty < 0) {
+  if (rawNewRemaining < -0.00005) {
     throw new Error(
       `Jumlah masuk minimal ${formatNumber(usedQty)} zak karena ${formatNumber(usedQty)} zak dari batch ini sudah keluar.`
     );
   }
+  const newInitialQty = normalizeQty(rawNewInitial);
+  const newRemainingQty = Math.min(newInitialQty, normalizeQty(Math.max(0, rawNewRemaining)));
   if (newInitialQty <= 0 || newRemainingQty > newInitialQty) {
     throw new Error('Perubahan jumlah tidak sesuai dengan riwayat stok batch.');
   }
@@ -912,7 +920,7 @@ export async function updateInboundTransaction(
     warehouse,
     rackCode,
     quantity,
-    balanceAfter: Math.max(0, movement.balanceAfter + delta),
+    balanceAfter: normalizeQty(Math.max(0, movement.balanceAfter + delta)),
     counterparty: supplier || 'Pemasok Umum',
     operatorName,
     notes,
@@ -957,7 +965,7 @@ export async function updateOutboundTransaction(
     throw new Error('Hanya transaksi barang keluar reguler yang dapat diedit.');
   }
 
-  const quantity = Math.round(Number(input.quantity));
+  const quantity = normalizeQty(Number(input.quantity));
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100_000_000) {
     throw new Error('Jumlah barang keluar harus lebih dari 0 zak.');
   }
@@ -984,22 +992,24 @@ export async function updateOutboundTransaction(
   }
 
   const delta = quantity - movement.quantity;
-  const newRemainingQty = batchData.remainingQty - delta;
-  const maxEditableQty = batchData.remainingQty + movement.quantity;
+  const rawNewRemaining = batchData.remainingQty - delta;
+  const maxEditableQty = normalizeQty(batchData.remainingQty + movement.quantity);
 
-  if (newRemainingQty < 0) {
+  if (rawNewRemaining < -0.00005) {
     throw new Error(
       `Stok batch ${batchData.batchCode} tidak mencukupi. Maksimal jumlah keluar untuk transaksi ini adalah ${formatNumber(maxEditableQty)} zak.`
     );
   }
-  if (newRemainingQty > batchData.initialQty) {
+  const normalizedRemaining = normalizeQty(Math.max(0, rawNewRemaining));
+  if (normalizedRemaining > batchData.initialQty + 0.00005) {
     throw new Error(
       `Jumlah pengembalian melebihi jumlah awal batch ${batchData.batchCode} (${formatNumber(batchData.initialQty)} zak).`
     );
   }
 
+  const newRemainingQty = Math.min(batchData.initialQty, normalizedRemaining);
   const newStatus = newRemainingQty === 0 ? 'depleted' : 'active';
-  const newBalanceAfter = Math.max(0, movement.balanceAfter - delta);
+  const newBalanceAfter = normalizeQty(Math.max(0, movement.balanceAfter - delta));
   const recipient = (input.recipient.trim() || 'Pengiriman / Produksi').slice(
     0,
     LIMITS.SUPPLIER_MAX
@@ -1029,7 +1039,7 @@ export async function updateOutboundTransaction(
   }
 
   const wb = writeBatch(db);
-  if (delta !== 0) {
+  if (Math.abs(delta) >= 0.0001) {
     wb.update(batchRef, {
       remainingQty: newRemainingQty,
       status: newStatus,
@@ -1141,10 +1151,10 @@ export async function recordStockOpname(
   const validLines = input.adjustments
     .map((line) => ({
       batch: line.batch,
-      physicalQty: Math.max(0, Math.min(100_000_000, Math.round(Number(line.physicalQty)))),
+      physicalQty: Math.max(0, Math.min(100_000_000, normalizeQty(Number(line.physicalQty)))),
       note: (line.note ?? '').trim(),
     }))
-    .filter((line) => line.physicalQty !== line.batch.remainingQty);
+    .filter((line) => Math.abs(line.physicalQty - line.batch.remainingQty) >= 0.0001);
 
   if (validLines.length === 0) {
     throw new Error('Tidak ada selisih stok untuk disimpan.');
@@ -1167,10 +1177,11 @@ export async function recordStockOpname(
 
     chunk.forEach((line, idx) => {
       const { batch, physicalQty, note } = line;
-      const diff = physicalQty - batch.remainingQty;
-      netDiffZak += diff;
-      const absDiff = Math.abs(diff);
-      const isSurplus = diff > 0;
+      const rawDiff = physicalQty - batch.remainingQty;
+      const absDiff = normalizeQty(Math.abs(rawDiff));
+      const isSurplus = rawDiff > 0;
+      const diff = isSurplus ? absDiff : -absDiff;
+      netDiffZak = Math.round((netDiffZak + diff) * 10_000) / 10_000;
       const newStatus = physicalQty === 0 ? 'depleted' : 'active';
       const newInitialQty = Math.max(batch.initialQty, physicalQty);
       const reasonDetail = [note, globalNote].filter(Boolean).join(' · ');

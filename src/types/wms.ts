@@ -178,8 +178,20 @@ export function getPalletCapacity(type?: PalletType | string): number {
   return PALLET_CAPACITY[getPalletType(type)];
 }
 
+export function normalizeQty(qty: number): number {
+  if (!Number.isFinite(qty) || qty <= 0) return 0;
+  const rounded = Math.round(qty * 10_000) / 10_000;
+  return rounded < 0.0001 ? 0 : rounded;
+}
+
+export function kgToZak(kg: number): number {
+  if (!Number.isFinite(kg) || kg <= 0) return 0;
+  return normalizeQty(kg / KG_PER_ZAK);
+}
+
 export function zakToKg(zak: number): number {
-  return zak * KG_PER_ZAK;
+  if (!Number.isFinite(zak)) return 0;
+  return Math.round(zak * KG_PER_ZAK * 1000) / 1000;
 }
 
 // Validation patterns synchronized verbatim with firebase-blueprint.json & firestore.rules

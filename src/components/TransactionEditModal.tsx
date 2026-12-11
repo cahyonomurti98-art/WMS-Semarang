@@ -13,7 +13,6 @@ import {
 } from '../services/wmsService';
 import {
   INBOUND_GOODS_OWNERS,
-  KG_PER_ZAK,
   LIMITS,
   OUTBOUND_GOODS_OWNERS,
   WAREHOUSE_DEFINITIONS,
@@ -21,6 +20,8 @@ import {
   getPalletType,
   getWarehouseDisplayName,
   getWarehouseFromRack,
+  kgToZak,
+  normalizeQty,
   sanitizeCode,
   zakToKg,
   type GoodsOwner,
@@ -123,31 +124,28 @@ export function TransactionEditModal({
   );
 
   const numericRaw = Number(rawQty) || 0;
-  const kgRemainder = inputUnitMode === 'kg' && numericRaw > 0 ? numericRaw % KG_PER_ZAK : 0;
   const qtyInZak =
-    inputUnitMode === 'zak'
-      ? Math.max(0, Math.round(numericRaw))
-      : Math.max(0, Math.floor(numericRaw / KG_PER_ZAK));
+    inputUnitMode === 'zak' ? normalizeQty(numericRaw) : kgToZak(numericRaw);
 
   // Stock calculations for preview & validation
   const minInboundZak = useMemo(() => {
-    if (!isInbound || !linkedBatch) return 1;
-    const used = Math.max(0, linkedBatch.initialQty - linkedBatch.remainingQty);
-    return Math.max(1, used);
+    if (!isInbound || !linkedBatch) return 0.0001;
+    const used = normalizeQty(Math.max(0, linkedBatch.initialQty - linkedBatch.remainingQty));
+    return used > 0 ? used : 0.0001;
   }, [isInbound, linkedBatch]);
 
   const maxOutboundZak = useMemo(() => {
     if (isInbound || !linkedBatch) return Number.MAX_SAFE_INTEGER;
-    return linkedBatch.remainingQty + movement.quantity;
+    return normalizeQty(linkedBatch.remainingQty + movement.quantity);
   }, [isInbound, linkedBatch, movement.quantity]);
 
   const projectedRemainingAfterEdit = useMemo(() => {
     if (!linkedBatch) return null;
     const delta = qtyInZak - movement.quantity;
     if (isInbound) {
-      return linkedBatch.remainingQty + delta;
+      return normalizeQty(linkedBatch.remainingQty + delta);
     }
-    return linkedBatch.remainingQty - delta;
+    return normalizeQty(linkedBatch.remainingQty - delta);
   }, [linkedBatch, qtyInZak, movement.quantity, isInbound]);
 
   const handleWarehouseChange = (nextWh: WarehouseCode) => {
@@ -162,12 +160,10 @@ export function TransactionEditModal({
     e.preventDefault();
     setError(null);
 
-    if (inputUnitMode === 'kg' && kgRemainder !== 0) {
-      setError(`Berat harus kelipatan ${KG_PER_ZAK} kg (1 zak = ${KG_PER_ZAK} kg).`);
-      return;
-    }
     if (!Number.isFinite(qtyInZak) || qtyInZak <= 0) {
-      setError('Jumlah harus lebih dari 0 zak.');
+      setError(
+        `Jumlah harus lebih dari 0 ${inputUnitMode === 'zak' ? 'zak' : 'kg'}.`
+      );
       return;
     }
     if (!txDate) {
@@ -261,25 +257,25 @@ export function TransactionEditModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/55 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-950/55 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
       <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full shadow-xl overflow-hidden my-auto">
         {/* Header */}
         <div
-          className={`px-6 py-4 flex items-center justify-between gap-4 border-b ${
+          className={`px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4 border-b ${
             isInbound
-              ? 'bg-emerald-50/70 border-emerald-100'
-              : 'bg-rose-50/70 border-rose-100'
+              ? 'bg-emerald-50/80 border-emerald-100'
+              : 'bg-yellow-50/90 border-yellow-200'
           }`}
         >
           <div className="flex items-center gap-3">
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 isInbound
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-rose-600 text-white'
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-yellow-400 text-emerald-950'
               }`}
             >
               {isInbound ? (
@@ -307,7 +303,7 @@ export function TransactionEditModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 max-h-[85dvh] overflow-y-auto">
           {error && (
             <div className="p-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -508,9 +504,7 @@ export function TransactionEditModal({
                     }}
                     className={`px-2 py-0.5 rounded-md font-semibold ${
                       inputUnitMode === 'zak'
-                        ? isInbound
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-rose-600 text-white'
+                        ? 'bg-emerald-700 text-white'
                         : 'text-slate-600'
                     }`}
                   >
@@ -525,7 +519,7 @@ export function TransactionEditModal({
                     }}
                     className={`px-2 py-0.5 rounded-md font-semibold ${
                       inputUnitMode === 'kg'
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-yellow-400 text-emerald-950'
                         : 'text-slate-600'
                     }`}
                   >
@@ -535,15 +529,16 @@ export function TransactionEditModal({
               </div>
               <input
                 type="number"
-                min={1}
-                step={inputUnitMode === 'kg' ? KG_PER_ZAK : 1}
+                inputMode="decimal"
+                min={0.01}
+                step="any"
                 required
                 value={rawQty}
                 onChange={(e) => setRawQty(e.target.value)}
                 className={`w-full px-3.5 py-2 text-sm font-mono font-bold border rounded-xl focus:outline-none tabular-nums ${
                   isInbound
                     ? 'border-slate-300 focus:border-emerald-600'
-                    : 'border-slate-300 focus:border-rose-600'
+                    : 'border-slate-300 focus:border-amber-500'
                 }`}
               />
               <p className="text-[11px] font-mono text-slate-500 tabular-nums">
@@ -563,7 +558,7 @@ export function TransactionEditModal({
                 required
                 value={txDate}
                 onChange={(e) => setTxDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-slate-600"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-600"
               />
             </label>
 
@@ -573,7 +568,7 @@ export function TransactionEditModal({
                 type="time"
                 value={txTime}
                 onChange={(e) => setTxTime(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-slate-600"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-600"
               />
             </label>
           </div>
@@ -617,7 +612,7 @@ export function TransactionEditModal({
                   onChange={(e) => setRecipient(e.target.value)}
                   maxLength={LIMITS.SUPPLIER_MAX}
                   placeholder="Nama penerima / customer"
-                  className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-rose-600"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500"
                 />
               </label>
 
@@ -629,7 +624,7 @@ export function TransactionEditModal({
                   onChange={(e) => setDoNumber(e.target.value)}
                   maxLength={LIMITS.DO_NO_MAX}
                   placeholder="Opsional"
-                  className="w-full px-3.5 py-2 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:border-rose-600"
+                  className="w-full px-3.5 py-2 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500"
                 />
               </label>
 
@@ -638,7 +633,7 @@ export function TransactionEditModal({
                 <select
                   value={goodsOwner}
                   onChange={(e) => setGoodsOwner(e.target.value as '' | GoodsOwner)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-rose-600"
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-amber-500"
                 >
                   {!goodsOwner && <option value="">— Belum Diatur —</option>}
                   {OUTBOUND_GOODS_OWNERS.map((owner) => (
@@ -662,27 +657,27 @@ export function TransactionEditModal({
               onChange={(e) => setNotes(e.target.value)}
               maxLength={LIMITS.NOTES_MAX}
               placeholder="Catatan transaksi..."
-              className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-slate-600 resize-none"
+              className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-emerald-600 resize-none"
             />
           </label>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors"
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-sm font-medium text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className={`inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white rounded-xl transition-colors disabled:opacity-60 ${
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[42px] text-sm rounded-xl transition-colors disabled:opacity-60 ${
                 isInbound
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : 'bg-rose-600 hover:bg-rose-700'
+                  ? 'bg-emerald-700 text-white font-semibold hover:bg-emerald-800'
+                  : 'bg-yellow-400 text-emerald-950 font-bold hover:bg-yellow-300'
               }`}
             >
               <Save className="w-4 h-4" />

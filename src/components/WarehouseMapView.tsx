@@ -5,7 +5,6 @@ import {
   Database,
   Pencil,
   RotateCcw,
-  Search,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -74,9 +73,9 @@ export function WarehouseMapView({
   onTrackBatch,
 }: WarehouseMapViewProps) {
   const [selectedWarehouse, setSelectedWarehouse] = useState<'ALL' | WarehouseCode>('ALL');
-  const [search, setSearch] = useState('');
   const [selectedRack, setSelectedRack] = useState<string>('A1');
   const [capacityModalOpen, setCapacityModalOpen] = useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
 
   // Inline capacity edit state in Sticky Slot Inspector
   const [editingCapRack, setEditingCapRack] = useState<string | null>(null);
@@ -163,8 +162,6 @@ export function WarehouseMapView({
     const usagePct = (totalKg / WAREHOUSE_MAX_CAPACITY_KG) * 100;
     return { empty, partial, full, occupied: partial + full, totalZak, totalKg, usagePct };
   }, [warehouseStats]);
-
-  const queryLower = search.trim().toLowerCase();
 
   const visibleRegular = useMemo(
     () =>
@@ -253,18 +250,6 @@ export function WarehouseMapView({
     const slot = slotStatusMap.get(rackCode)!;
     const hasExpired = list.some((b) => getExpiryInfo(b.expiryDate).state === 'expired');
     const hasFifoFirst = list.some((b) => fifoRanks.get(b.id) === 1);
-
-    const matchesSearch =
-      !queryLower ||
-      rackCode.toLowerCase().includes(queryLower) ||
-      list.some(
-        (b) =>
-          b.sku.toLowerCase().includes(queryLower) ||
-          b.productName.toLowerCase().includes(queryLower) ||
-          b.batchCode.toLowerCase().includes(queryLower)
-      );
-
-    const dimmed = !matchesSearch;
     const isSelected = selectedRack === rackCode;
 
     // Vivid, balanced color coding:
@@ -296,6 +281,7 @@ export function WarehouseMapView({
         type="button"
         onClick={() => {
           setSelectedRack(rackCode);
+          setMobileInspectorOpen(true);
           if (editingCapRack && editingCapRack !== rackCode) {
             setEditingCapRack(null);
             setCapError(null);
@@ -310,7 +296,7 @@ export function WarehouseMapView({
           isSelected
             ? 'ring-2 ring-slate-900 border-slate-900 shadow-md z-10'
             : 'shadow-2xs hover:shadow-xs'
-        } ${dimmed ? 'opacity-20 hover:translate-y-0' : 'opacity-100'}`}
+        }`}
       >
         {/* Top semantic hairline bar */}
         <div className={`h-1.5 w-full ${topStrip}`} />
@@ -412,7 +398,7 @@ export function WarehouseMapView({
     return (
       <section
         key={w.code}
-        className="bg-white border border-slate-200/90 rounded-2xl p-5 space-y-4 shadow-xs"
+        className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4 shadow-xs"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
           <div className="flex items-baseline gap-2.5 flex-wrap">
@@ -482,9 +468,9 @@ export function WarehouseMapView({
           <button
             type="button"
             onClick={() => setCapacityModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-white text-slate-800 border border-slate-300 rounded-xl hover:bg-slate-50 hover:border-blue-500 hover:text-blue-700 transition-colors whitespace-nowrap shrink-0 shadow-2xs"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 text-xs font-semibold bg-white text-emerald-950 border border-emerald-300 rounded-xl hover:bg-yellow-50 hover:border-emerald-600 hover:text-emerald-800 transition-colors whitespace-nowrap shrink-0 shadow-2xs"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700" />
             <span>
               Atur Kapasitas Lokasi
               {locationCapacities.length > 0 ? ` (${locationCapacities.length})` : ''}
@@ -496,7 +482,7 @@ export function WarehouseMapView({
               type="button"
               onClick={onSeedDemo}
               disabled={seeding}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 text-xs font-bold bg-yellow-400 text-emerald-950 rounded-xl hover:bg-yellow-300 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
             >
               <Database className="w-3.5 h-3.5" />
               <span>{seeding ? 'Memuat...' : 'Muat Data Contoh'}</span>
@@ -507,7 +493,7 @@ export function WarehouseMapView({
 
       {/* Unified Total Stock & Warehouse Capacity Usage Card */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="h-1 bg-slate-900" />
+        <div className="h-1 bg-gradient-to-r from-emerald-700 via-emerald-500 to-yellow-400" />
         <div className="p-4 sm:px-6 sm:py-4 space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-0 md:divide-x md:divide-slate-200">
@@ -580,23 +566,23 @@ export function WarehouseMapView({
         </div>
       </div>
 
-      {/* Zone Selector Grid & Search Toolbar */}
+      {/* Zone Selector Grid */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-2.5 shadow-xs">
         {/* Top Row: Semua + Karantina + Perbaikan */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setSelectedWarehouse('ALL')}
-            className={`group text-left px-3 py-1.5 rounded-lg border transition-all flex items-center justify-between gap-2 ${
+            className={`group text-left px-3 py-2.5 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-lg border transition-all flex items-center justify-between gap-2 ${
               selectedWarehouse === 'ALL'
-                ? 'bg-slate-900 border-slate-900 text-white shadow-2xs'
-                : 'bg-slate-50/80 border-slate-200 text-slate-800 hover:bg-slate-100 hover:border-slate-300'
+                ? 'bg-emerald-800 border-emerald-900 text-white shadow-2xs ring-2 ring-yellow-400/50'
+                : 'bg-emerald-50/50 border-emerald-200 text-emerald-950 hover:bg-emerald-100/70 hover:border-emerald-300'
             }`}
           >
             <span className="text-xs font-bold leading-tight truncate">Semua Zona</span>
             <span
               className={`font-mono text-[11px] font-bold tabular-nums shrink-0 ${
-                selectedWarehouse === 'ALL' ? 'text-slate-200' : 'text-slate-600'
+                selectedWarehouse === 'ALL' ? 'text-yellow-300' : 'text-emerald-700'
               }`}
             >
               {globalCounts.occupied}/{TOTAL_RACK_COUNT}
@@ -617,7 +603,7 @@ export function WarehouseMapView({
                   setSelectedWarehouse(w.code);
                   setSelectedRack(w.racks[0]);
                 }}
-                className={`text-left px-3 py-1.5 rounded-lg border transition-all flex items-center justify-between gap-2 ${
+                className={`text-left px-3 py-2.5 sm:py-1.5 min-h-[42px] sm:min-h-0 rounded-lg border transition-all flex items-center justify-between gap-2 ${
                   active
                     ? isQuarantine
                       ? 'bg-amber-600 border-amber-700 text-white shadow-2xs'
@@ -672,12 +658,12 @@ export function WarehouseMapView({
                   setSelectedWarehouse(w.code);
                   setSelectedRack(w.racks[0]);
                 }}
-                className={`text-left px-2.5 py-1.5 rounded-lg border transition-all flex flex-col justify-between gap-1 ${
+                className={`text-left px-2.5 py-2 sm:py-1.5 min-h-[48px] sm:min-h-0 rounded-lg border transition-all flex flex-col justify-between gap-1 ${
                   active
-                    ? 'bg-blue-700 border-blue-800 text-white shadow-2xs ring-2 ring-blue-500/20'
+                    ? 'bg-emerald-700 border-emerald-800 text-white shadow-2xs ring-2 ring-yellow-400/60'
                     : occupied > 0
-                    ? 'bg-white border-slate-300 text-slate-900 hover:border-blue-500 hover:bg-blue-50/30'
-                    : 'bg-slate-50/70 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300'
+                    ? 'bg-white border-emerald-300/80 text-slate-900 hover:border-emerald-600 hover:bg-yellow-50/40'
+                    : 'bg-slate-50/70 border-slate-200 text-slate-700 hover:bg-emerald-50/40 hover:border-emerald-300'
                 }`}
               >
                 <div className="flex items-baseline justify-between gap-1 w-full">
@@ -687,9 +673,9 @@ export function WarehouseMapView({
                   <span
                     className={`font-mono text-[10px] font-bold tabular-nums leading-none shrink-0 ${
                       active
-                        ? 'text-blue-100'
+                        ? 'text-yellow-300'
                         : occupied > 0
-                        ? 'text-blue-700'
+                        ? 'text-emerald-700'
                         : 'text-slate-400'
                     }`}
                   >
@@ -701,7 +687,7 @@ export function WarehouseMapView({
                   <p
                     className={`text-[10px] font-mono tabular-nums leading-none truncate ${
                       active
-                        ? 'text-blue-100'
+                        ? 'text-emerald-100'
                         : totalZak > 0
                         ? 'text-slate-600 font-medium'
                         : 'text-slate-400'
@@ -711,15 +697,15 @@ export function WarehouseMapView({
                   </p>
                   <div
                     className={`h-0.5 w-full rounded-full overflow-hidden ${
-                      active ? 'bg-blue-900/50' : 'bg-slate-200/80'
+                      active ? 'bg-emerald-950/40' : 'bg-slate-200/80'
                     }`}
                   >
                     <div
                       className={`h-full transition-all ${
                         active
-                          ? 'bg-white'
+                          ? 'bg-yellow-400'
                           : occupied > 0
-                          ? 'bg-blue-600'
+                          ? 'bg-emerald-600'
                           : 'bg-transparent'
                       }`}
                       style={{ width: `${occupied > 0 ? Math.max(10, fillPct) : 0}%` }}
@@ -731,34 +717,55 @@ export function WarehouseMapView({
           })}
         </div>
 
-        {/* Search Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari lokasi (mis. A1, KR1), nama barang, SKU, atau batch..."
-              className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-blue-600"
-            />
-          {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                aria-label="Hapus pencarian"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+      </div>
+
+      {/* Mobile & Tablet Active Slot Quick Bar (< xl) */}
+      <div className="xl:hidden bg-white border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-xs">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium text-slate-500">
+            Lokasi Terpilih · {getWarehouseDisplayName(selectedWarehouseCode)}
+          </p>
+          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+            <span className="font-mono text-base font-extrabold text-emerald-950">
+              {selectedRack}
+            </span>
+            <span
+              className={`text-xs font-bold ${
+                selectedSlot.status === 'empty'
+                  ? 'text-emerald-700'
+                  : selectedSlot.status === 'partial'
+                  ? 'text-amber-700'
+                  : 'text-rose-700'
+              }`}
+            >
+              {selectedSlot.status === 'empty'
+                ? 'Kosong'
+                : `${formatNumber(selectedSlot.totalZak)}/${formatNumber(selectedSlot.capacityZak)} zak`}
+            </span>
           </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onInboundToRack(selectedRack)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold bg-emerald-700 text-white rounded-xl hover:bg-emerald-800 transition-colors"
+          >
+            <ArrowDownToLine className="w-3.5 h-3.5" />
+            <span>Isi</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileInspectorOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-bold bg-yellow-400 text-emerald-950 rounded-xl hover:bg-yellow-300 transition-colors"
+          >
+            <span>Detail</span>
+          </button>
         </div>
       </div>
 
       {/* Main Split: Floor Plan + Sticky Slot Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-8 space-y-6">
+        <div className="xl:col-span-8 space-y-4 sm:space-y-6">
           {visibleRegular.map(renderWarehouseSection)}
 
           {visibleSpecial.length > 0 && (
@@ -775,8 +782,8 @@ export function WarehouseMapView({
           )}
         </div>
 
-        {/* Sticky Slot Inspector */}
-        <aside className="xl:col-span-4 xl:sticky xl:top-20 bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        {/* Desktop Sticky Slot Inspector */}
+        <aside className="hidden xl:block xl:col-span-4 xl:sticky xl:top-20 bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
           <div className={`p-5 border-b flex items-start justify-between gap-3 ${inspectorHeaderTone}`}>
             <div>
               <p className="text-xs font-medium text-slate-600">
@@ -836,7 +843,7 @@ export function WarehouseMapView({
                       type="button"
                       onClick={openInlineCapEditor}
                       title={`Edit kapasitas lokasi ${selectedRack}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 transition-colors"
                     >
                       <Pencil className="w-3 h-3" />
                       <span>Edit</span>
@@ -881,7 +888,7 @@ export function WarehouseMapView({
                 <div
                   className={`rounded-lg border px-2.5 py-1.5 ${
                     selectedSlot.status !== 'empty' && selectedSlot.palletType === 'curah'
-                      ? 'border-blue-300 bg-blue-50/70 text-blue-950'
+                      ? 'border-emerald-400 bg-emerald-50/70 text-emerald-950'
                       : 'border-slate-200 bg-slate-50/80 text-slate-700'
                   }`}
                 >
@@ -896,7 +903,7 @@ export function WarehouseMapView({
                 <div
                   className={`rounded-lg border px-2.5 py-1.5 ${
                     selectedSlot.status !== 'empty' && selectedSlot.palletType === 'palletan'
-                      ? 'border-blue-300 bg-blue-50/70 text-blue-950'
+                      ? 'border-emerald-400 bg-emerald-50/70 text-emerald-950'
                       : 'border-slate-200 bg-slate-50/80 text-slate-700'
                   }`}
                 >
@@ -921,13 +928,13 @@ export function WarehouseMapView({
               {editingCapRack === selectedRack && (
                 <form
                   onSubmit={handleSaveInlineCapacity}
-                  className="mt-2 p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2.5"
+                  className="mt-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-blue-950">
+                    <span className="text-xs font-bold text-emerald-950">
                       Edit Kapasitas {selectedRack}
                     </span>
-                    <span className="text-[10px] font-mono text-blue-700">1 zak = 25 kg</span>
+                    <span className="text-[10px] font-mono text-emerald-700">1 zak = 25 kg</span>
                   </div>
                   {capError && (
                     <p className="text-[11px] text-rose-700 font-medium">{capError}</p>
@@ -944,7 +951,7 @@ export function WarehouseMapView({
                         required
                         value={capInputCurah}
                         onChange={(e) => setCapInputCurah(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-sm font-mono font-bold bg-white border border-blue-300 rounded-lg focus:outline-none focus:border-blue-600"
+                        className="w-full px-2.5 py-1.5 text-sm font-mono font-bold bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-600"
                         autoFocus
                       />
                       <span className="block text-[10px] font-mono text-slate-500">
@@ -962,7 +969,7 @@ export function WarehouseMapView({
                         required
                         value={capInputPalletan}
                         onChange={(e) => setCapInputPalletan(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-sm font-mono font-bold bg-white border border-blue-300 rounded-lg focus:outline-none focus:border-blue-600"
+                        className="w-full px-2.5 py-1.5 text-sm font-mono font-bold bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-600"
                       />
                       <span className="block text-[10px] font-mono text-slate-500">
                         = {formatNumber(zakToKg(Number(capInputPalletan) || 0))} kg
@@ -979,7 +986,7 @@ export function WarehouseMapView({
                       value={capInputNotes}
                       onChange={(e) => setCapInputNotes(e.target.value)}
                       placeholder="Mis. Pallet susun 2 / area besar"
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
                     />
                   </label>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -1011,7 +1018,7 @@ export function WarehouseMapView({
                       <button
                         type="submit"
                         disabled={savingCap}
-                        className="px-3 py-1.5 text-xs font-semibold bg-blue-700 text-white rounded-lg hover:bg-blue-800 disabled:opacity-50"
+                        className="px-3 py-1.5 text-xs font-semibold bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 disabled:opacity-50"
                       >
                         {savingCap ? 'Menyimpan...' : 'Simpan'}
                       </button>
@@ -1048,8 +1055,8 @@ export function WarehouseMapView({
             ) : (
               <div className="space-y-4">
                 {selectedSlot.distinctProductCount > 1 && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 space-y-1.5">
-                    <p className="text-[11px] font-bold text-indigo-900">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+                    <p className="text-[11px] font-bold text-emerald-950">
                       Berisi {selectedSlot.distinctProductCount} SKU di {selectedRack}
                     </p>
                     <div className="space-y-1">
@@ -1058,14 +1065,14 @@ export function WarehouseMapView({
                         return (
                           <div
                             key={s.sku}
-                            className="flex items-center justify-between gap-2 text-xs bg-white/90 rounded-lg px-2.5 py-1.5 border border-indigo-100"
+                            className="flex items-center justify-between gap-2 text-xs bg-white/90 rounded-lg px-2.5 py-1.5 border border-emerald-100"
                           >
                             <div className="min-w-0">
-                              <span className="font-mono text-[11px] font-bold text-indigo-800">
+                              <span className="font-mono text-[11px] font-bold text-emerald-800">
                                 {s.sku}
                               </span>
                               {grade && (
-                                <span className="ml-1.5 rounded bg-amber-50 border border-amber-200 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
+                                <span className="ml-1.5 rounded bg-yellow-50 border border-yellow-300 px-1 py-0.5 text-[10px] font-semibold text-amber-900">
                                   {grade}
                                 </span>
                               )}
@@ -1111,7 +1118,7 @@ export function WarehouseMapView({
                               <button
                                 type="button"
                                 onClick={() => onTrackBatch(batch.batchCode)}
-                                className="text-blue-700 hover:underline truncate"
+                                className="text-emerald-700 hover:underline truncate"
                               >
                                 {batch.batchCode}
                               </button>
@@ -1127,7 +1134,7 @@ export function WarehouseMapView({
                                   : `Curah (${selectedSlot.curahCapacityZak})`}
                               </span>
                               {batchGrade && (
-                                <span className="font-sans rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                <span className="font-sans rounded bg-yellow-50 border border-yellow-300 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
                                   {batchGrade}
                                 </span>
                               )}
@@ -1179,7 +1186,7 @@ export function WarehouseMapView({
                         <button
                           type="button"
                           onClick={() => onOutboundForProduct(batch.productId)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg transition-colors whitespace-nowrap"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-bold text-emerald-950 bg-yellow-300 border border-yellow-400 hover:bg-yellow-400 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <ArrowUpFromLine className="w-3.5 h-3.5" />
                           <span>Keluar FIFO</span>
@@ -1187,7 +1194,7 @@ export function WarehouseMapView({
                         <button
                           type="button"
                           onClick={() => onTransferBatch(batch)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <ArrowLeftRight className="w-3.5 h-3.5" />
                           <span>Pindah</span>
@@ -1200,7 +1207,7 @@ export function WarehouseMapView({
                           <button
                             type="button"
                             onClick={() => onTransferBatch(batch, 'KR')}
-                            className="text-slate-700 hover:text-blue-700 hover:underline font-medium"
+                            className="text-slate-700 hover:text-emerald-700 hover:underline font-medium"
                           >
                             Karantina
                           </button>
@@ -1208,7 +1215,7 @@ export function WarehouseMapView({
                           <button
                             type="button"
                             onClick={() => onTransferBatch(batch, 'PB')}
-                            className="text-slate-700 hover:text-blue-700 hover:underline font-medium"
+                            className="text-slate-700 hover:text-emerald-700 hover:underline font-medium"
                           >
                             Perbaikan
                           </button>
@@ -1224,6 +1231,343 @@ export function WarehouseMapView({
         </aside>
       </div>
 
+      {/* Mobile & Tablet Bottom Sheet Inspector (< xl) */}
+      {mobileInspectorOpen && (
+        <div className="xl:hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+          <div
+            className="fixed inset-0 bg-emerald-950/60 backdrop-blur-[2px]"
+            onClick={() => setMobileInspectorOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative w-full sm:max-w-lg max-h-[88dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col z-10">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0 bg-white">
+              <span className="w-10 h-1 rounded-full bg-slate-300" />
+            </div>
+
+            <div className={`px-4 py-3.5 border-b flex items-start justify-between gap-3 shrink-0 ${inspectorHeaderTone}`}>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-600 truncate">
+                  {getWarehouseDisplayName(selectedWarehouseCode)}
+                  {selectedIsHold ? ' · Non-FIFO' : ''}
+                </p>
+                <div className="flex items-baseline gap-2.5 mt-0.5">
+                  <h3 className="text-xl font-bold font-mono text-slate-900">{selectedRack}</h3>
+                  <span
+                    className={`text-xs font-bold ${
+                      selectedSlot.status === 'empty'
+                        ? 'text-emerald-800'
+                        : selectedSlot.status === 'partial'
+                        ? 'text-amber-800'
+                        : 'text-rose-800'
+                    }`}
+                  >
+                    {selectedSlot.status === 'empty'
+                      ? 'Kosong'
+                      : selectedSlot.status === 'partial'
+                      ? 'Terisi Sebagian'
+                      : 'Full'}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileInspectorOpen(false);
+                    onInboundToRack(selectedRack);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold bg-emerald-700 text-white rounded-xl hover:bg-emerald-800 transition-colors whitespace-nowrap shadow-2xs"
+                >
+                  <ArrowDownToLine className="w-3.5 h-3.5" />
+                  <span>Isi Lokasi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileInspectorOpen(false)}
+                  aria-label="Tutup detail lokasi"
+                  className="p-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl bg-white/90 border border-slate-200 text-slate-600 hover:text-slate-900"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              <div className="space-y-2.5 pb-4 border-b border-slate-100">
+                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                  <span className="text-slate-600 font-medium truncate">
+                    {selectedSlot.status === 'empty'
+                      ? 'Kapasitas Lokasi'
+                      : `${selectedSlot.palletType === 'palletan' ? 'Palletan' : 'Curah'} · ${formatNumber(selectedSlot.capacityZak)} zak`}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono font-bold text-slate-900">
+                      {selectedSlot.status === 'empty'
+                        ? `${formatNumber(selectedSlot.curahCapacityZak)} / ${formatNumber(selectedSlot.palletanCapacityZak)} zak`
+                        : `${formatNumber(selectedSlot.totalZak)} / ${formatNumber(selectedSlot.capacityZak)} zak (${selectedSlot.fillPct}%)`}
+                    </span>
+                    {editingCapRack !== selectedRack && (
+                      <button
+                        type="button"
+                        onClick={openInlineCapEditor}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-emerald-500 hover:bg-emerald-50"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${
+                      selectedSlot.status === 'empty'
+                        ? 'bg-emerald-500'
+                        : selectedSlot.status === 'partial'
+                        ? 'bg-amber-500'
+                        : 'bg-rose-600'
+                    }`}
+                    style={{ width: `${selectedSlot.fillPct}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-500 font-mono tabular-nums">
+                  <span>Berat: {formatNumber(selectedSlot.totalKg)} kg</span>
+                  {selectedSlot.status === 'empty' ? (
+                    <span>
+                      {formatNumber(zakToKg(selectedSlot.curahCapacityZak))} /{' '}
+                      {formatNumber(zakToKg(selectedSlot.palletanCapacityZak))} kg
+                    </span>
+                  ) : selectedSlot.remainingCapacityZak > 0 ? (
+                    <span>Sisa muat {formatNumber(selectedSlot.remainingCapacityZak)} zak</span>
+                  ) : (
+                    <span className="text-rose-700 font-semibold">Lokasi penuh</span>
+                  )}
+                </div>
+
+                {editingCapRack === selectedRack && (
+                  <form
+                    onSubmit={handleSaveInlineCapacity}
+                    className="mt-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-emerald-950">
+                        Edit Kapasitas {selectedRack}
+                      </span>
+                      <span className="text-[10px] font-mono text-emerald-700">1 zak = 25 kg</span>
+                    </div>
+                    {capError && (
+                      <p className="text-[11px] text-rose-700 font-medium">{capError}</p>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          Maks Curah *
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={100000}
+                          required
+                          value={capInputCurah}
+                          onChange={(e) => setCapInputCurah(e.target.value)}
+                          className="w-full px-2.5 py-2 text-sm font-mono font-bold bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-medium text-slate-700">
+                          Maks Palletan *
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={100000}
+                          required
+                          value={capInputPalletan}
+                          onChange={(e) => setCapInputPalletan(e.target.value)}
+                          className="w-full px-2.5 py-2 text-sm font-mono font-bold bg-white border border-emerald-300 rounded-lg focus:outline-none focus:border-emerald-600"
+                        />
+                      </label>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={LIMITS.CAPACITY_NOTES_MAX}
+                      value={capInputNotes}
+                      onChange={(e) => setCapInputNotes(e.target.value)}
+                      placeholder="Catatan (opsional)"
+                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      {selectedCapDoc ? (
+                        <button
+                          type="button"
+                          disabled={savingCap}
+                          onClick={() => void handleResetInlineCapacity()}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800 py-1.5"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset</span>
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={savingCap}
+                          onClick={() => {
+                            setEditingCapRack(null);
+                            setCapError(null);
+                          }}
+                          className="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingCap}
+                          className="px-3.5 py-2 text-xs font-semibold bg-emerald-700 text-white rounded-lg"
+                        >
+                          {savingCap ? 'Menyimpan...' : 'Simpan'}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              {selectedRackBatches.length === 0 ? (
+                <div className="py-5 text-center space-y-3">
+                  <p className="text-sm font-semibold text-emerald-800">
+                    Lokasi {selectedRack} kosong &amp; siap diisi
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileInspectorOpen(false);
+                      onInboundToRack(selectedRack);
+                    }}
+                    className="w-full py-2.5 min-h-[44px] text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors"
+                  >
+                    Barang Masuk ke {selectedRack}
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-200 -mt-2">
+                  {selectedRackBatches.map((batch) => {
+                    const rank = fifoRanks.get(batch.id);
+                    const exp = getExpiryInfo(batch.expiryDate);
+                    const ageDays = getAgeInDays(batch.receivedAtMs);
+                    const pt = getPalletType(batch.palletType);
+                    const batchGrade = productById.get(batch.productId)?.grade?.trim();
+
+                    return (
+                      <div key={batch.id} className="py-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-xs font-mono">
+                              <span
+                                className={`font-bold ${
+                                  selectedIsHold
+                                    ? 'text-slate-600'
+                                    : rank === 1
+                                    ? 'text-amber-700'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                {selectedIsHold
+                                  ? getWarehouseDisplayName(batch.warehouse)
+                                  : `FIFO #${rank ?? '-'}`}
+                              </span>
+                              <span className="text-slate-300">·</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMobileInspectorOpen(false);
+                                  onTrackBatch(batch.batchCode);
+                                }}
+                                className="text-emerald-700 hover:underline truncate"
+                              >
+                                {batch.batchCode}
+                              </button>
+                            </div>
+                            <p className="text-sm font-bold text-slate-900 mt-0.5 leading-snug">
+                              {batch.productName}
+                            </p>
+                            <p className="text-xs text-slate-500 font-mono mt-0.5 flex flex-wrap items-center gap-1.5">
+                              <span>
+                                {batch.sku} · {pt === 'palletan' ? 'Palletan' : 'Curah'}
+                              </span>
+                              {batchGrade && (
+                                <span className="font-sans rounded bg-yellow-50 border border-yellow-300 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                                  {batchGrade}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0 font-mono tabular-nums">
+                            <p className="text-base font-bold text-slate-900">
+                              {formatNumber(batch.remainingQty)} zak
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {formatNumber(zakToKg(batch.remainingQty))} kg
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                          <span>Masuk: {formatDateOnly(batch.receivedAtMs)}</span>
+                          <span>Umur: {ageDays} hari</span>
+                          <span
+                            className={
+                              exp.state === 'expired'
+                                ? 'text-rose-700 font-semibold'
+                                : exp.state === 'warning'
+                                ? 'text-amber-700 font-semibold'
+                                : ''
+                            }
+                          >
+                            ED: {exp.label}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileInspectorOpen(false);
+                              onOutboundForProduct(batch.productId);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] text-xs font-bold text-emerald-950 bg-yellow-300 border border-yellow-400 hover:bg-yellow-400 rounded-xl transition-colors"
+                          >
+                            <ArrowUpFromLine className="w-3.5 h-3.5" />
+                            <span>Keluar FIFO</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileInspectorOpen(false);
+                              onTransferBatch(batch);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-xl transition-colors"
+                          >
+                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                            <span>Pindah</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Full Details Table for Karantina & Perbaikan */}
       {(selectedWarehouse === 'ALL' || selectedWarehouse === 'KR' || selectedWarehouse === 'PB') && (
         <HoldZonesDetailPanel
@@ -1232,7 +1576,10 @@ export function WarehouseMapView({
           defaultZoneFilter={
             selectedWarehouse === 'KR' || selectedWarehouse === 'PB' ? selectedWarehouse : 'ALL'
           }
-          onSelectRack={(r) => setSelectedRack(r)}
+          onSelectRack={(r) => {
+            setSelectedRack(r);
+            setMobileInspectorOpen(true);
+          }}
           onInboundToRack={onInboundToRack}
           onTransferBatch={(batch) => onTransferBatch(batch)}
           onOutboundForProduct={onOutboundForProduct}

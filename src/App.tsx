@@ -129,17 +129,17 @@ function BrandMark() {
         aria-hidden="true"
         className="shrink-0"
       >
-        <rect width="28" height="28" rx="8" fill="#2563EB" />
+        <rect width="28" height="28" rx="8" fill="#FACC15" />
         <path
           d="M8.5 11.2L14 8L19.5 11.2V16.8L14 20L8.5 16.8V11.2Z"
-          stroke="white"
-          strokeWidth="1.9"
+          stroke="#052E16"
+          strokeWidth="2"
           strokeLinejoin="round"
         />
         <path
           d="M8.5 11.2L14 14.4L19.5 11.2M14 14.4V20"
-          stroke="white"
-          strokeWidth="1.9"
+          stroke="#052E16"
+          strokeWidth="2"
           strokeLinejoin="round"
         />
       </svg>
@@ -151,69 +151,29 @@ function BrandMark() {
 }
 
 function getNavButtonClasses(item: NavItemDef, active: boolean): string {
+  if (active) {
+    return 'bg-yellow-400 text-emerald-950 font-bold shadow-sm';
+  }
   if (item.accent === 'emerald') {
-    return active
-      ? 'bg-emerald-500 text-white font-semibold shadow-sm'
-      : 'bg-emerald-500/12 text-emerald-300 border border-emerald-500/25 font-semibold hover:bg-emerald-500/22 hover:text-emerald-200';
+    return 'bg-emerald-800/70 text-emerald-100 border border-emerald-700/70 font-semibold hover:bg-emerald-800 hover:text-yellow-300';
   }
   if (item.accent === 'rose') {
-    return active
-      ? 'bg-rose-500 text-white font-semibold shadow-sm'
-      : 'bg-rose-500/12 text-rose-300 border border-rose-500/25 font-semibold hover:bg-rose-500/22 hover:text-rose-200';
+    return 'bg-yellow-500/12 text-yellow-200 border border-yellow-400/25 font-semibold hover:bg-yellow-500/22 hover:text-yellow-100';
   }
-  if (item.accent === 'indigo') {
-    return active
-      ? 'bg-indigo-500 text-white font-semibold shadow-sm'
-      : 'bg-indigo-500/12 text-indigo-300 border border-indigo-500/25 font-semibold hover:bg-indigo-500/22 hover:text-indigo-200';
-  }
-  if (item.accent === 'teal') {
-    return active
-      ? 'bg-teal-500 text-white font-semibold shadow-sm'
-      : 'bg-teal-500/12 text-teal-300 border border-teal-500/25 font-semibold hover:bg-teal-500/22 hover:text-teal-200';
-  }
-  if (item.accent === 'amber') {
-    return active
-      ? 'bg-amber-500 text-white font-semibold shadow-sm'
-      : 'bg-amber-500/12 text-amber-300 border border-amber-500/25 font-semibold hover:bg-amber-500/22 hover:text-amber-200';
-  }
-  if (item.accent === 'blue') {
-    return active
-      ? 'bg-blue-600 text-white font-semibold shadow-sm'
-      : 'bg-blue-500/12 text-blue-300 border border-blue-500/25 font-semibold hover:bg-blue-500/22 hover:text-blue-200';
-  }
-  if (item.accent === 'cyan') {
-    return active
-      ? 'bg-cyan-600 text-white font-semibold shadow-sm'
-      : 'bg-cyan-500/12 text-cyan-300 border border-cyan-500/25 font-semibold hover:bg-cyan-500/22 hover:text-cyan-200';
-  }
-  return active
-    ? 'bg-white/12 text-white font-semibold'
-    : 'text-slate-300/85 font-medium hover:bg-white/6 hover:text-white';
+  return 'text-emerald-100/80 font-medium hover:bg-emerald-900/75 hover:text-yellow-300';
 }
 
 function getNavIconClasses(item: NavItemDef, active: boolean): string {
+  if (active) {
+    return 'text-emerald-950';
+  }
   if (item.accent === 'emerald') {
-    return active ? 'text-white' : 'text-emerald-400';
+    return 'text-emerald-300';
   }
   if (item.accent === 'rose') {
-    return active ? 'text-white' : 'text-rose-400';
+    return 'text-yellow-400';
   }
-  if (item.accent === 'indigo') {
-    return active ? 'text-white' : 'text-indigo-400';
-  }
-  if (item.accent === 'teal') {
-    return active ? 'text-white' : 'text-teal-400';
-  }
-  if (item.accent === 'amber') {
-    return active ? 'text-white' : 'text-amber-400';
-  }
-  if (item.accent === 'blue') {
-    return active ? 'text-white' : 'text-blue-400';
-  }
-  if (item.accent === 'cyan') {
-    return active ? 'text-white' : 'text-cyan-400';
-  }
-  return active ? 'text-blue-400' : 'text-slate-400';
+  return 'text-emerald-300/80';
 }
 
 function WmsWorkspace() {
@@ -515,7 +475,7 @@ function WmsWorkspace() {
         const items = NAV_ITEMS.filter((i) => i.group === group);
         return (
           <div key={group} className="space-y-1">
-            <p className="px-3 pb-1 text-[11px] font-medium text-slate-400/80">{group}</p>
+            <p className="px-3 pb-1 text-[11px] font-medium text-emerald-300/65">{group}</p>
             {items.map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
@@ -546,21 +506,21 @@ function WmsWorkspace() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] flex">
-      {/* Executive Dark Midnight Slate Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-64 bg-slate-950 text-slate-100 shrink-0 sticky top-0 h-screen border-r border-slate-800/80 no-print">
-        <div className="h-16 px-5 flex items-center border-b border-white/10">
+    <div className="min-h-screen bg-[#f4f7f2] flex">
+      {/* Executive Forest Green Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col w-64 bg-emerald-950 text-emerald-50 shrink-0 sticky top-0 h-screen border-r border-emerald-900/80 no-print">
+        <div className="h-16 px-5 flex items-center border-b border-emerald-800/70">
           <BrandMark />
         </div>
 
         {renderSidebarNav(false)}
 
-        <div className="p-4 border-t border-white/10 space-y-3.5">
+        <div className="p-4 border-t border-emerald-800/70 space-y-3.5">
           {/* Stacked Color-Coded Pallet Bar */}
-          <div className="p-3 rounded-xl bg-white/5 border border-white/8 space-y-2">
+          <div className="p-3 rounded-xl bg-emerald-900/45 border border-emerald-800/70 space-y-2">
             <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="text-slate-300 font-medium">Okupansi Pallet</span>
-              <span className="font-mono font-semibold text-white">
+              <span className="text-emerald-200 font-medium">Okupansi Pallet</span>
+              <span className="font-mono font-semibold text-yellow-300">
                 {occupancySummary.occupied}/{TOTAL_RACK_COUNT}
               </span>
             </div>
@@ -571,20 +531,20 @@ function WmsWorkspace() {
                 title={`Full: ${occupancySummary.full}`}
               />
               <div
-                className="h-full bg-amber-400 transition-all"
+                className="h-full bg-yellow-400 transition-all"
                 style={{ width: `${(occupancySummary.partial / TOTAL_RACK_COUNT) * 100}%` }}
                 title={`Sebagian: ${occupancySummary.partial}`}
               />
               <div
-                className="h-full bg-emerald-500 transition-all"
+                className="h-full bg-emerald-400 transition-all"
                 style={{ width: `${(occupancySummary.empty / TOTAL_RACK_COUNT) * 100}%` }}
                 title={`Kosong: ${occupancySummary.empty}`}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-slate-400">
-              <span className="text-emerald-400">{occupancySummary.empty} Ksg</span>
-              <span className="text-amber-300">{occupancySummary.partial} Sbg</span>
-              <span className="text-rose-400">{occupancySummary.full} Full</span>
+            <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-emerald-200/80">
+              <span className="text-emerald-300">{occupancySummary.empty} Ksg</span>
+              <span className="text-yellow-300">{occupancySummary.partial} Sbg</span>
+              <span className="text-rose-300">{occupancySummary.full} Full</span>
             </div>
           </div>
 
@@ -605,22 +565,22 @@ function WmsWorkspace() {
                   onBlur={() => saveOperatorName(operatorName)}
                   maxLength={60}
                   placeholder="Nama operator"
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-900 text-white border border-slate-700 rounded-lg focus:outline-none focus:border-blue-500"
+                  className="w-full px-2.5 py-1.5 text-xs bg-emerald-900 text-white border border-emerald-700 rounded-lg focus:outline-none focus:border-yellow-400"
                 />
               </form>
             ) : (
               <button
                 type="button"
                 onClick={() => setEditingOperator(true)}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/6 transition-colors text-left"
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-emerald-900/70 transition-colors text-left"
                 title="Klik untuk ubah nama operator"
               >
-                <span className="w-8 h-8 rounded-lg bg-white/10 text-slate-200 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-lg bg-yellow-400/15 text-yellow-300 border border-yellow-400/25 flex items-center justify-center shrink-0">
                   <UserRound className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-white truncate">{effectiveOperator}</p>
-                  <p className="text-[11px] text-slate-400">Ubah nama operator</p>
+                  <p className="text-[11px] text-emerald-300/75">Ubah nama operator</p>
                 </div>
               </button>
             )}
@@ -628,36 +588,36 @@ function WmsWorkspace() {
         </div>
       </aside>
 
-      {/* Mobile Dark Drawer */}
+      {/* Mobile Green Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-emerald-950/60 backdrop-blur-[1px]"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative w-64 max-w-[82vw] bg-slate-950 text-slate-100 border-r border-slate-800 flex flex-col h-full">
-            <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
+          <aside className="relative w-64 max-w-[82vw] bg-emerald-950 text-emerald-50 border-r border-emerald-900 flex flex-col h-full">
+            <div className="h-16 px-5 flex items-center justify-between border-b border-emerald-800/70">
               <BrandMark />
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10"
+                className="p-1.5 text-emerald-300 hover:text-white rounded-lg hover:bg-emerald-900"
                 aria-label="Tutup menu"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             {renderSidebarNav(true)}
-            <div className="p-4 border-t border-white/10">
+            <div className="p-4 border-t border-emerald-800/70">
               <label className="block space-y-1">
-                <span className="text-[11px] text-slate-400">Nama Operator</span>
+                <span className="text-[11px] text-emerald-300/80">Nama Operator</span>
                 <input
                   type="text"
                   value={operatorName}
                   onChange={(e) => setOperatorName(e.target.value)}
                   onBlur={() => saveOperatorName(operatorName)}
                   maxLength={60}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-900 text-white border border-slate-700 rounded-lg focus:outline-none focus:border-blue-500"
+                  className="w-full px-2.5 py-1.5 text-xs bg-emerald-900 text-white border border-emerald-700 rounded-lg focus:outline-none focus:border-yellow-400"
                 />
               </label>
             </div>
@@ -666,33 +626,34 @@ function WmsWorkspace() {
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Crisp Top Header with Colored Quick Actions */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between gap-4 no-print">
-          <div className="flex items-center gap-3 min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
+        {/* Crisp Top Header with Green & Yellow Quick Actions */}
+        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/95 backdrop-blur-xs border-b border-emerald-900/10 px-4 sm:px-6 flex items-center justify-between gap-3 no-print">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100"
+              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center -ml-2 text-emerald-900 hover:bg-emerald-50 rounded-xl"
               aria-label="Buka navigasi"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 text-sm truncate">
-              <span className="text-slate-400 hidden sm:inline whitespace-nowrap">BM Semarang</span>
-              <span className="text-slate-300 hidden sm:inline">/</span>
-              <span className="font-bold text-slate-900 truncate">{currentNavLabel}</span>
+            <div className="flex items-center gap-2 text-sm sm:text-base truncate">
+              <span className="text-emerald-700/65 hidden sm:inline whitespace-nowrap">BM Semarang</span>
+              <span className="text-emerald-300 hidden sm:inline">/</span>
+              <span className="font-bold text-emerald-950 truncate">{currentNavLabel}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Quick action buttons: visible in header on tablet/PC; mobile phones use thumb-friendly bottom bar */}
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openInbound()}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                 section === 'inbound'
-                  ? 'bg-emerald-700 text-white ring-2 ring-emerald-500/30'
-                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  ? 'bg-emerald-800 text-white ring-2 ring-emerald-500/35'
+                  : 'bg-emerald-700 text-white hover:bg-emerald-800'
               }`}
             >
               <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -701,19 +662,28 @@ function WmsWorkspace() {
             <button
               type="button"
               onClick={() => openOutbound()}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                 section === 'outbound'
-                  ? 'bg-rose-700 text-white ring-2 ring-rose-500/30'
-                  : 'bg-rose-600 text-white hover:bg-rose-700'
+                  ? 'bg-yellow-500 text-emerald-950 ring-2 ring-yellow-500/40'
+                  : 'bg-yellow-400 text-emerald-950 hover:bg-yellow-300'
               }`}
             >
               <ArrowUpFromLine className="w-3.5 h-3.5" />
               <span>Barang Keluar</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setSection('tracking')}
+            className="sm:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shrink-0"
+            aria-label="Lacak Barang"
+          >
+            <ScanSearch className="w-4 h-4" />
+          </button>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-[1400px] w-full mx-auto">
           {section === 'warehouses' && (
             <WarehouseMapView
               ownerId={WORKSPACE_OWNER_ID}
@@ -872,15 +842,90 @@ function WmsWorkspace() {
         </main>
       </div>
 
+      {/* Mobile Thumb-Zone Bottom Navigation Bar (< lg) */}
+      <nav
+        aria-label="Navigasi cepat mobile"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-emerald-950/95 backdrop-blur-md border-t border-emerald-800/80 pb-safe no-print"
+      >
+        <div className="grid grid-cols-5 items-stretch h-14 max-w-xl mx-auto">
+          <button
+            type="button"
+            onClick={() => setSection('warehouses')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              section === 'warehouses'
+                ? 'text-yellow-400 font-bold'
+                : 'text-emerald-200/85 font-medium hover:text-white'
+            }`}
+          >
+            <MapIcon className="w-5 h-5" />
+            <span className="leading-none">Denah</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection('dashboard')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              section === 'dashboard'
+                ? 'text-yellow-400 font-bold'
+                : 'text-emerald-200/85 font-medium hover:text-white'
+            }`}
+          >
+            <LayoutDashboard className="w-5 h-5" />
+            <span className="leading-none">Stok</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openInbound()}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              section === 'inbound'
+                ? 'text-yellow-400 font-bold'
+                : 'text-emerald-300 font-semibold hover:text-white'
+            }`}
+          >
+            <ArrowDownToLine className="w-5 h-5" />
+            <span className="leading-none">Masuk</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openOutbound()}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              section === 'outbound'
+                ? 'text-yellow-400 font-bold'
+                : 'text-yellow-300 font-semibold hover:text-yellow-200'
+            }`}
+          >
+            <ArrowUpFromLine className="w-5 h-5" />
+            <span className="leading-none">Keluar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              mobileNavOpen || !['warehouses', 'dashboard', 'inbound', 'outbound'].includes(section)
+                ? 'text-yellow-400 font-bold'
+                : 'text-emerald-200/85 font-medium hover:text-white'
+            }`}
+          >
+            <Menu className="w-5 h-5" />
+            <span className="leading-none">Menu</span>
+          </button>
+        </div>
+      </nav>
+
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-md bg-slate-900 text-white px-4 py-3 rounded-xl flex items-center gap-2.5 text-sm shadow-lg no-print">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toast}</span>
+        <div className="fixed bottom-20 lg:bottom-5 left-3.5 right-3.5 sm:left-auto sm:right-5 z-50 sm:max-w-md bg-emerald-950 border border-yellow-400/30 text-white px-4 py-3 rounded-xl flex items-center justify-between gap-2.5 text-sm shadow-lg no-print">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-yellow-400 shrink-0" />
+            <span className="leading-snug">{toast}</span>
+          </div>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="ml-2 text-slate-400 hover:text-white"
+            className="ml-2 p-1 text-emerald-300 hover:text-white shrink-0"
             aria-label="Tutup notifikasi"
           >
             <X className="w-3.5 h-3.5" />

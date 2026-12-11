@@ -3,6 +3,7 @@ import {
   getPalletType,
   getWarehouseDisplayName,
   isHoldWarehouse,
+  normalizeQty,
   resolveLocationCapacities,
   zakToKg,
   type FifoAllocationLine,
@@ -65,31 +66,32 @@ export function calculateFifoAllocation(
   const sorted = sortBatchesFifo(
     activeBatchesForProduct.filter((b) => b.status === 'active' && b.remainingQty > 0)
   );
-  const totalAvailable = sorted.reduce((sum, b) => sum + b.remainingQty, 0);
+  const totalAvailable = normalizeQty(sorted.reduce((sum, b) => sum + b.remainingQty, 0));
 
   if (requestedQty <= 0) {
     return { lines: [], totalAvailable, shortfall: 0 };
   }
 
-  let needed = requestedQty;
+  let needed = normalizeQty(requestedQty);
   const lines: FifoAllocationLine[] = [];
 
   sorted.forEach((batch, index) => {
     if (needed <= 0) return;
-    const takeQty = Math.min(batch.remainingQty, needed);
+    const takeQty = normalizeQty(Math.min(batch.remainingQty, needed));
+    if (takeQty <= 0) return;
     lines.push({
       batch,
       takeQty,
-      remainingAfter: batch.remainingQty - takeQty,
+      remainingAfter: normalizeQty(batch.remainingQty - takeQty),
       fifoRank: index + 1,
     });
-    needed -= takeQty;
+    needed = normalizeQty(needed - takeQty);
   });
 
   return {
     lines,
     totalAvailable,
-    shortfall: Math.max(0, needed),
+    shortfall: normalizeQty(Math.max(0, needed)),
   };
 }
 
@@ -138,7 +140,7 @@ export function getSlotStatus(
     };
   }
 
-  const totalZak = active.reduce((sum, b) => sum + b.remainingQty, 0);
+  const totalZak = normalizeQty(active.reduce((sum, b) => sum + b.remainingQty, 0));
   // If any batch on this pallet is explicitly 'palletan', use palletan capacity; else curah capacity.
   const hasPalletan = active.some((b) => getPalletType(b.palletType) === 'palletan');
   const palletType = hasPalletan ? 'palletan' : 'curah';
@@ -154,13 +156,13 @@ export function getSlotStatus(
     const key = b.productId || b.sku;
     const prev = skuGroupMap.get(key);
     if (prev) {
-      prev.totalZak += b.remainingQty;
+      prev.totalZak = normalizeQty(prev.totalZak + b.remainingQty);
     } else {
       skuGroupMap.set(key, {
         productId: b.productId,
         sku: b.sku,
         productName: b.productName,
-        totalZak: b.remainingQty,
+        totalZak: normalizeQty(b.remainingQty),
       });
     }
   }
@@ -180,7 +182,7 @@ export function getSlotStatus(
     isCustomCapacity: hasCustomCap,
     palletType,
     fillPct,
-    remainingCapacityZak: Math.max(0, capacityZak - totalZak),
+    remainingCapacityZak: normalizeQty(Math.max(0, capacityZak - totalZak)),
     primaryProductName: skuSummaries[0]?.productName ?? active[0].productName,
     distinctProductCount: skuSummaries.length,
     skuSummaries,
@@ -225,7 +227,9 @@ export function getAgeInDays(receivedAtMs: number): number {
 }
 
 export function formatNumber(n: number): string {
-  return new Intl.NumberFormat('id-ID').format(n);
+  return new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 4,
+  }).format(n);
 }
 
 export function formatDecimal(n: number, maxFraction = 2): string {

@@ -38,14 +38,14 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6">
-            <h1 className="text-lg font-semibold text-slate-900">Terjadi Gangguan Koneksi</h1>
+        <div className="min-h-screen bg-[#f4f7f2] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-emerald-200 rounded-xl p-6 shadow-sm">
+            <h1 className="text-lg font-semibold text-emerald-950">Terjadi Gangguan Koneksi</h1>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 px-4 py-2 text-sm font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors"
+              className="mt-5 px-4 py-2 text-sm font-bold bg-yellow-400 text-emerald-950 rounded-lg hover:bg-yellow-300 transition-colors"
             >
               Muat Ulang Aplikasi
             </button>

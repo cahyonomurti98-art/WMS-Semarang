@@ -4,6 +4,8 @@ export {
   getWarehouseDisplayName,
   getWarehouseFromRack,
   isHoldWarehouse,
+  kgToZak,
+  normalizeQty,
   zakToKg,
 } from '../types/wms';
 export {

@@ -178,21 +178,21 @@ export function LocationCapacityModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="wms-map-theme w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+        className="wms-map-theme w-full max-w-5xl max-h-[92dvh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-emerald-100 bg-emerald-50/70">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shrink-0">
-              <SlidersHorizontal className="h-5 w-5" />
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-emerald-700 text-yellow-300 shrink-0">
+              <SlidersHorizontal className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold tracking-tight text-slate-900">
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
                 Pengaturan Kapasitas Curah &amp; Palletan per Lokasi
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -205,7 +205,7 @@ export function LocationCapacityModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+            className="rounded-lg p-2 text-slate-400 hover:bg-emerald-100 hover:text-emerald-900"
             aria-label="Tutup"
           >
             <X className="h-5 w-5" />
@@ -213,23 +213,23 @@ export function LocationCapacityModal({
         </div>
 
         {/* Filter Bar */}
-        <div className="px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 flex-1">
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <div className="relative flex-1 min-w-[180px] max-w-xs">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari lokasi (A1, B5, KR1)..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-blue-600"
+                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-emerald-600"
               />
             </div>
 
             <select
               value={zoneFilter}
               onChange={(e) => setZoneFilter(e.target.value as 'ALL' | WarehouseCode)}
-              className="px-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
+              className="px-2.5 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
             >
               <option value="ALL">Semua Zona (131 lokasi)</option>
               {WAREHOUSE_DEFINITIONS.map((w) => (
@@ -244,7 +244,7 @@ export function LocationCapacityModal({
                 type="checkbox"
                 checked={onlyCustom}
                 onChange={(e) => setOnlyCustom(e.target.checked)}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
               <span>Hanya yang diedit ({locationCapacities.length})</span>
             </label>
@@ -256,19 +256,161 @@ export function LocationCapacityModal({
         </div>
 
         {error && (
-          <div className="mx-6 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <div className="mx-4 sm:mx-6 mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
             {error}
           </div>
         )}
 
-        {/* Table */}
-        <div className="flex-1 overflow-y-auto px-6 py-3">
+        {/* Table / Mobile Cards */}
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-3">
           {rows.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-500">
               Tidak ada lokasi yang sesuai dengan filter saat ini.
             </div>
           ) : (
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <>
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {rows.map((row) => {
+                  const isEditing = editingRack === row.rackCode;
+                  const isBusy = savingRack === row.rackCode;
+                  return (
+                    <div key={row.rackCode} className="py-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-sm font-bold text-slate-900">
+                              {row.rackCode}
+                            </span>
+                            {row.isCustom && (
+                              <span className="rounded bg-yellow-50 border border-yellow-300 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                Kustom
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            {row.warehouseName} ·{' '}
+                            {row.totalZak > 0
+                              ? `Terisi ${formatNumber(row.totalZak)}/${formatNumber(row.activeCapZak)} zak`
+                              : 'Kosong'}
+                          </p>
+                        </div>
+
+                        {!isEditing && (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                startEditRow(
+                                  row.rackCode,
+                                  row.curahCapacityZak,
+                                  row.palletanCapacityZak,
+                                  row.notes
+                                )
+                              }
+                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:border-emerald-500 hover:bg-yellow-50"
+                            >
+                              Edit
+                            </button>
+                            {row.capDoc && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleResetRow(row.rackCode)}
+                                title="Reset ke kapasitas standar (50 / 55 zak)"
+                                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 min-h-[36px] text-slate-500 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {isEditing ? (
+                        <div className="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="block space-y-1">
+                              <span className="text-[11px] font-semibold text-slate-700">
+                                Maks Curah (Zak)
+                              </span>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={100000}
+                                value={editCurahQty}
+                                onChange={(e) => setEditCurahQty(e.target.value)}
+                                className="w-full px-2.5 py-2 font-mono text-xs bg-white border border-emerald-500 rounded-lg focus:outline-none"
+                                autoFocus
+                              />
+                            </label>
+                            <label className="block space-y-1">
+                              <span className="text-[11px] font-semibold text-slate-700">
+                                Maks Palletan (Zak)
+                              </span>
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={1}
+                                max={100000}
+                                value={editPalletanQty}
+                                onChange={(e) => setEditPalletanQty(e.target.value)}
+                                className="w-full px-2.5 py-2 font-mono text-xs bg-white border border-emerald-500 rounded-lg focus:outline-none"
+                              />
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            maxLength={LIMITS.CAPACITY_NOTES_MAX}
+                            value={editNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
+                            placeholder="Catatan lokasi..."
+                            className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-500"
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setEditingRack(null)}
+                              className="rounded-lg bg-white border border-slate-200 px-3 py-1.5 min-h-[36px] text-xs font-medium text-slate-600"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleSaveRow(row.rackCode)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Simpan
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
+                          <span>
+                            Curah: <strong className="text-slate-900">{formatNumber(row.curahCapacityZak)}</strong> zak
+                          </span>
+                          <span>
+                            Palletan: <strong className="text-slate-900">{formatNumber(row.palletanCapacityZak)}</strong> zak
+                          </span>
+                          {row.notes && (
+                            <span className="font-sans text-slate-500 truncate max-w-full">
+                              · {row.notes}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <table className="hidden md:table min-w-full divide-y divide-slate-200 text-left text-xs">
               <thead className="sticky top-0 bg-white text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="py-2.5 pr-3">Lokasi</th>
@@ -289,7 +431,7 @@ export function LocationCapacityModal({
                       <td className="py-2.5 pr-3 font-mono font-bold text-slate-900 whitespace-nowrap">
                         <span>{row.rackCode}</span>
                         {row.isCustom && (
-                          <span className="ml-1.5 rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-blue-700">
+                          <span className="ml-1.5 rounded bg-yellow-50 border border-yellow-300 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-amber-800">
                             Kustom
                           </span>
                         )}
@@ -318,7 +460,7 @@ export function LocationCapacityModal({
                               max={100000}
                               value={editCurahQty}
                               onChange={(e) => setEditCurahQty(e.target.value)}
-                              className="w-24 px-2 py-1 font-mono text-xs bg-white border border-blue-500 rounded-md focus:outline-none"
+                              className="w-24 px-2 py-1 font-mono text-xs bg-white border border-emerald-500 rounded-md focus:outline-none"
                               autoFocus
                             />
                             <p className="text-[10px] text-slate-500 font-mono">
@@ -345,7 +487,7 @@ export function LocationCapacityModal({
                               max={100000}
                               value={editPalletanQty}
                               onChange={(e) => setEditPalletanQty(e.target.value)}
-                              className="w-24 px-2 py-1 font-mono text-xs bg-white border border-blue-500 rounded-md focus:outline-none"
+                              className="w-24 px-2 py-1 font-mono text-xs bg-white border border-emerald-500 rounded-md focus:outline-none"
                             />
                             <p className="text-[10px] text-slate-500 font-mono">
                               {formatNumber(zakToKg(Number(editPalletanQty) || 0))} kg
@@ -370,7 +512,7 @@ export function LocationCapacityModal({
                             value={editNotes}
                             onChange={(e) => setEditNotes(e.target.value)}
                             placeholder="Catatan..."
-                            className="w-full min-w-[140px] px-2 py-1 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-500"
+                            className="w-full min-w-[140px] px-2 py-1 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-emerald-500"
                           />
                         ) : (
                           <span className="text-slate-500">{row.notes || '—'}</span>
@@ -383,7 +525,7 @@ export function LocationCapacityModal({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleSaveRow(row.rackCode)}
-                              className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                             >
                               <Check className="h-3 w-3" />
                               Simpan
@@ -410,7 +552,7 @@ export function LocationCapacityModal({
                                   row.notes
                                 )
                               }
-                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700"
+                              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-500 hover:bg-yellow-50 hover:text-emerald-900"
                             >
                               Edit
                             </button>
@@ -432,7 +574,8 @@ export function LocationCapacityModal({
                   );
                 })}
               </tbody>
-            </table>
+              </table>
+            </>
           )}
         </div>
       </div>
